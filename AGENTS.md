@@ -71,3 +71,34 @@ Document endpoints before merging. Do not add endpoints without a corresponding 
 - Preserve `CorrelationId` across API, Outbox, and RabbitMQ consumer flows. Propagate it through integration events wherever possible.
 - Unhandled exceptions are logged once at the application boundary through global exception handling. Do not log-and-rethrow the same exception at every layer.
 - EF Core SQL logging stays at `Warning` in production. Development may enable `Information` for diagnostics. Never enable sensitive-data logging.
+
+## Domain Organization
+
+- Keep domain entities in the module's `Domain/Entities/` directory.
+- Keep domain enums in the module's `Domain/Enums/` directory.
+- Do not colocate enum declarations with entity classes unless the enum is a private implementation detail.
+- Example structure:
+  ```
+  <Module>.Domain/
+    Entities/
+      Booking.cs
+      BookingItem.cs
+    Enums/
+      BookingStatus.cs
+      EventSeatStatus.cs
+  ```
+
+## EF Core Design-Time Factories
+
+- Each module's Infrastructure project has a design-time `IDesignTimeDbContextFactory<TContext>` for `dotnet ef` migrations.
+- Factories must read the connection string from `appsettings.json` / `appsettings.Development.json` / environment variables.
+- Never hardcode connection strings in design-time factories.
+- Use `DatabaseOptions.SectionName` ("Database") to resolve the connection string, consistent with runtime configuration.
+- Throw `InvalidOperationException` with a clear message when no connection string is configured.
+
+## Development Seed Data
+
+- Development seed data lives in `EventApp.Api/Seeding/`.
+- Do not seed placeholder passwords or dummy hashes; defer Identity user seeding until the password hasher is implemented (Phase 3).
+- Ensure seed data is self-contained within module boundaries; do not reference entities from other modules unless the dependency is already established.
+- Seed methods must be idempotent (check for existing records before inserting).

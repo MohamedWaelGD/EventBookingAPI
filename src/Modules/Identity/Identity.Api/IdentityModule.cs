@@ -1,5 +1,9 @@
 using EventApp.Contracts;
+using EventApp.Contracts.Configuration;
+using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Identity.Api;
@@ -8,7 +12,12 @@ public class IdentityModule : IModule
 {
     public void RegisterServices(IServiceCollection services)
     {
-        // Identity module services will be registered here in Phase 3
+        services.AddDbContext<IdentityDbContext>((sp, options) =>
+        {
+            var config = sp.GetRequiredService<IConfiguration>();
+            var dbOptions = config.GetSection(DatabaseOptions.SectionName).Get<DatabaseOptions>()!;
+            options.UseSqlServer(dbOptions.ConnectionString);
+        });
     }
 
     public void ConfigureApp(WebApplication app)

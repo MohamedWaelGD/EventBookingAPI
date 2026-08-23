@@ -1,6 +1,11 @@
+using Bookings.Infrastructure.Persistence;
+using EventApp.Api.Seeding;
 using EventApp.Contracts;
 using EventApp.Contracts.Configuration;
 using EventApp.Infrastructure.Observability.Logging;
+using Events.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Venues.Infrastructure.Persistence;
 using Identity.Api;
 using Events.Api;
 using Venues.Api;
@@ -48,6 +53,16 @@ try
     }
 
     var app = builder.Build();
+
+    if (app.Environment.IsDevelopment())
+    {
+        using var scope = app.Services.CreateScope();
+        var venuesDb = scope.ServiceProvider.GetRequiredService<VenuesDbContext>();
+        var eventsDb = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
+        var bookingsDb = scope.ServiceProvider.GetRequiredService<BookingsDbContext>();
+
+        await DevelopmentSeedData.SeedAsync(venuesDb, eventsDb, bookingsDb);
+    }
 
     app.UseCorrelationId();
     app.UseSerilogRequestLogging();

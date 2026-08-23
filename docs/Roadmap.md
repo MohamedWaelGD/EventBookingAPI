@@ -16,13 +16,13 @@ Build the Event Booking API as a **Modular Monolith** while using AI heavily for
 
 ## Phase 2 — Database & EF Core Foundation
 
-- [ ]  Create entities from the ERD
-- [ ]  Configure entity relationships with Fluent API
-- [ ]  Create module DbContexts
-- [ ]  Add migrations
-- [ ]  Seed development data
-- [ ]  Add indexes and constraints
-- [ ]  Practice projections, pagination, and query optimization
+- [x]  Create entities from the ERD
+- [x]  Configure entity relationships with Fluent API
+- [x]  Create module DbContexts
+- [x]  Add migrations
+- [x]  Seed development data
+- [x]  Add indexes and constraints
+- [x]  Practice projections, pagination, and query optimization
 
 ## Phase 3 — Identity & Users
 
