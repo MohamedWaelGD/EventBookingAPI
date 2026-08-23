@@ -29,7 +29,7 @@ public static class IdentityEndpoints
         .WithSummary("Register a new user")
         .WithDescription("Creates a new user account. The email is normalized to lowercase and must be unique. The password is hashed with BCrypt before persisting. Returns a signed JWT so the caller is immediately authenticated.")
         .Produces<RegisterUserResponse>(StatusCodes.Status201Created)
-        .Produces<ProblemDetails>(StatusCodes.Status400BadRequest)
+        .Produces<ValidationProblemDetails>(StatusCodes.Status400BadRequest)
         .Produces<ProblemDetails>(StatusCodes.Status409Conflict);
 
         group.MapPost("/login", async (
@@ -44,7 +44,7 @@ public static class IdentityEndpoints
         .WithSummary("Log in")
         .WithDescription("Authenticates a user by email and password. Returns a signed JWT token on success.")
         .Produces<LoginResponse>(StatusCodes.Status200OK)
-        .Produces<ProblemDetails>(StatusCodes.Status400BadRequest)
+        .Produces<ValidationProblemDetails>(StatusCodes.Status400BadRequest)
         .Produces<ProblemDetails>(StatusCodes.Status401Unauthorized);
 
         group.MapGet("/profile", async (
@@ -82,7 +82,7 @@ public static class IdentityEndpoints
         .WithSummary("Update current user profile")
         .WithDescription("Updates the name of the currently authenticated user. Requires a valid JWT in the Authorization header.")
         .Produces<UpdateProfileResponse>(StatusCodes.Status200OK)
-        .Produces<ProblemDetails>(StatusCodes.Status400BadRequest)
+        .Produces<ValidationProblemDetails>(StatusCodes.Status400BadRequest)
         .Produces<ProblemDetails>(StatusCodes.Status401Unauthorized)
         .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
 

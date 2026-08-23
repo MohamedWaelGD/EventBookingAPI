@@ -27,7 +27,8 @@ persisting. Returns a signed JWT so the caller is immediately authenticated.
 
 **Results**:
 - 201 Created: User created, returns AuthResponse with token
-- 400 Bad Request: Email already exists or validation failed
+- 400 Bad Request: Validation failed. Returns a problem response with field errors in an `errors` object, for example `{"Name":["'Name' must not be empty."]}`
+- 409 Conflict: Email already exists
 
 ### Login
 
@@ -39,6 +40,7 @@ JWT token on success.
 
 **Results**:
 - 200 OK: Returns AuthResponse with token
+- 400 Bad Request: Validation failed. Returns a problem response with field errors in an `errors` object
 - 401 Unauthorized: Invalid email or password
 
 ### Get Profile
@@ -63,4 +65,5 @@ Requires a valid JWT in the Authorization header.
 
 **Results**:
 - 200 OK: Returns updated UserProfileResponse
+- 400 Bad Request: Validation failed. Returns a problem response with field errors in an `errors` object
 - 401 Unauthorized: Missing or invalid token

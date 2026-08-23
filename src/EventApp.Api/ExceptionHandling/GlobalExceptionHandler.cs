@@ -19,10 +19,29 @@ public class GlobalExceptionHandler : IExceptionHandler
         Exception exception,
         CancellationToken cancellationToken)
     {
+        if (exception is ValidationException validationException)
+        {
+            var errors = validationException.Errors
+                .GroupBy(error => error.PropertyName)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(error => error.ErrorMessage).ToArray());
+
+            httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+
+            await httpContext.Response.WriteAsJsonAsync(new ValidationProblemDetails(errors)
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Validation failed",
+                Type = "https://httpstatuses.com/400",
+                Instance = httpContext.Request.Path
+            }, cancellationToken);
+
+            return true;
+        }
+
         var (statusCode, detail) = exception switch
         {
-            ValidationException ex =>
-                (StatusCodes.Status400BadRequest, FormatValidationErrors(ex)),
             ConflictException ex =>
                 (StatusCodes.Status409Conflict, ex.Message),
             InvalidCredentialsException =>
@@ -61,14 +80,4 @@ public class GlobalExceptionHandler : IExceptionHandler
         _ => "Error"
     };
 
-    private static string FormatValidationErrors(ValidationException ex)
-    {
-        var errors = ex.Errors
-            .GroupBy(e => e.PropertyName)
-            .ToDictionary(
-                g => g.Key,
-                g => g.Select(e => e.ErrorMessage).ToArray());
-
-        return System.Text.Json.JsonSerializer.Serialize(errors);
-    }
 }
