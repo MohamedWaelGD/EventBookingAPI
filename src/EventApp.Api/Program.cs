@@ -41,7 +41,7 @@ try
         {
             document.Components = new OpenApiComponents
             {
-                SecuritySchemes =
+                SecuritySchemes = new Dictionary<string, IOpenApiSecurityScheme>
                 {
                     ["Bearer"] = new OpenApiSecurityScheme
                     {
