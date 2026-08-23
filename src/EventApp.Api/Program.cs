@@ -39,15 +39,20 @@ try
     {
         options.AddDocumentTransformer((document, _, _) =>
         {
-            document.Components ??= new OpenApiComponents();
-            document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+            document.Components = new OpenApiComponents
             {
-                Name = "Authorization",
-                Type = SecuritySchemeType.Http,
-                Scheme = "bearer",
-                BearerFormat = "JWT",
-                In = ParameterLocation.Header,
-                Description = "Enter your JWT token"
+                SecuritySchemes =
+                {
+                    ["Bearer"] = new OpenApiSecurityScheme
+                    {
+                        Name = "Authorization",
+                        Type = SecuritySchemeType.Http,
+                        Scheme = "bearer",
+                        BearerFormat = "JWT",
+                        In = ParameterLocation.Header,
+                        Description = "Enter your JWT token"
+                    }
+                }
             };
             return Task.CompletedTask;
         });
