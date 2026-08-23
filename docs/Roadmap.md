@@ -26,10 +26,10 @@ Build the Event Booking API as a **Modular Monolith** while using AI heavily for
 
 ## Phase 3 — Identity & Users
 
-- [ ]  Implement registration and login
-- [ ]  Add JWT authentication
-- [ ]  Add roles and authorization
-- [ ]  Implement user profile APIs
+- [x]  Implement registration and login
+- [x]  Add JWT authentication
+- [x]  Add roles and authorization
+- [x]  Implement user profile APIs
 - [ ]  Protect admin endpoints
 
 ## Phase 4 — Venue & Event Management
@@ -111,12 +111,12 @@ Build the Event Booking API as a **Modular Monolith** while using AI heavily for
 
 ## Phase 12 — Validation & API Quality
 
-- [ ]  Add request validation
-- [ ]  Add global exception handling
-- [ ]  Standardize API error responses
+- [x]  Add request validation
+- [x]  Add global exception handling
+- [x]  Standardize API error responses
 - [ ]  Add API versioning if useful
-- [ ]  Add OpenAPI / Swagger documentation
-- [ ]  Add health checks
+- [x]  Add OpenAPI / Swagger documentation
+- [x]  Add health checks
 
 ## Phase 13 — Testing
 
