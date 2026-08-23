@@ -46,7 +46,7 @@ public class IdentityModule : IModule
 
         services.AddTransient(
             typeof(MediatR.IPipelineBehavior<,>),
-            typeof(Identity.Infrastructure.Behaviors.ValidationBehavior<,>));
+            typeof(EventApp.Infrastructure.Behaviors.ValidationBehavior<,>));
 
         services.AddAuthentication(options =>
         {

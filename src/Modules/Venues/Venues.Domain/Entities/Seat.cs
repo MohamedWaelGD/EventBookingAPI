@@ -27,4 +27,12 @@ public class Seat : Entity
         };
         return seat;
     }
+
+    public void UpdateDetails(string section, string row, string number, string category)
+    {
+        Section = section;
+        Row = row;
+        Number = number;
+        Category = category;
+    }
 }

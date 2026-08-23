@@ -2,6 +2,7 @@ using Bookings.Infrastructure.Persistence;
 using EventApp.Api.ExceptionHandling;
 using EventApp.Api.Seeding;
 using EventApp.Contracts;
+using EventApp.Contracts.Abstractions;
 using EventApp.Contracts.Configuration;
 using EventApp.Infrastructure.Observability.Logging;
 using Events.Infrastructure.Persistence;
@@ -77,6 +78,10 @@ try
     {
         module.RegisterServices(builder.Services);
     }
+
+    builder.Services.AddScoped<IVenueCatalog, VenueCatalogService>();
+    builder.Services.AddScoped<IEventCatalog, EventCatalogService>();
+    builder.Services.AddScoped<IEventInventoryReader, EventInventoryReader>();
 
     var app = builder.Build();
 

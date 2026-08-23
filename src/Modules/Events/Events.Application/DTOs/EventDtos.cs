@@ -16,3 +16,14 @@ public record EventDetailDto(
     DateTimeOffset BookingClosesAt,
     string Status,
     DateTimeOffset CreatedAt);
+
+public record EventAdminDetailDto(
+    Guid Id,
+    Guid VenueId,
+    string Name,
+    string Description,
+    DateTimeOffset StartsAt,
+    DateTimeOffset BookingClosesAt,
+    string Status,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);

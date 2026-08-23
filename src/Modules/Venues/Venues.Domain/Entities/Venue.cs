@@ -21,4 +21,10 @@ public class Venue : AggregateRoot
         };
         return venue;
     }
+
+    public void UpdateDetails(string name, string address)
+    {
+        Name = name;
+        Address = address;
+    }
 }

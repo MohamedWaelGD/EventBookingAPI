@@ -30,16 +30,16 @@ Build the Event Booking API as a **Modular Monolith** while using AI heavily for
 - [x]  Add JWT authentication
 - [x]  Add roles and authorization
 - [x]  Implement user profile APIs
-- [ ]  Protect admin endpoints
+- [x]  Protect admin endpoints
 
 ## Phase 4 — Venue & Event Management
 
-- [ ]  Implement venue management
-- [ ]  Implement seat layout management
-- [ ]  Implement event creation and management
-- [ ]  Create event-seat inventory
-- [ ]  Implement event search and filtering
-- [ ]  Add pagination and sorting
+- [x]  Implement venue management
+- [x]  Implement seat layout management
+- [x]  Implement event creation and management
+- [x]  Create event-seat inventory
+- [x]  Implement event search and filtering
+- [x]  Add pagination and sorting
 
 ## Phase 5 — Booking Core
 
