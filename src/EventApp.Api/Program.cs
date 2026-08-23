@@ -39,20 +39,16 @@ try
     {
         options.AddDocumentTransformer((document, _, _) =>
         {
-            document.Components = new OpenApiComponents
+            var components = document.Components ??= new OpenApiComponents();
+            components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+            components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
             {
-                SecuritySchemes = new Dictionary<string, IOpenApiSecurityScheme>
-                {
-                    ["Bearer"] = new OpenApiSecurityScheme
-                    {
-                        Name = "Authorization",
-                        Type = SecuritySchemeType.Http,
-                        Scheme = "bearer",
-                        BearerFormat = "JWT",
-                        In = ParameterLocation.Header,
-                        Description = "Enter your JWT token"
-                    }
-                }
+                Name = "Authorization",
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                In = ParameterLocation.Header,
+                Description = "Enter your JWT token"
             };
             return Task.CompletedTask;
         });
@@ -104,11 +100,11 @@ try
         app.MapOpenApi();
         app.MapScalarApiReference(options =>
         {
-            options.AddHttpAuthentication("bearer", auth =>
+            options.AddHttpAuthentication("Bearer", auth =>
             {
                 auth.Token = "{token}";
             });
-            options.AddPreferredSecuritySchemes("bearer");
+            options.AddPreferredSecuritySchemes("Bearer");
         });
     }
 
