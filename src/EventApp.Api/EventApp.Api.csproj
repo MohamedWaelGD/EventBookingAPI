@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.9" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.0.11" />
+    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BuildingBlocks\EventApp.Contracts\EventApp.Contracts.csproj" />
+    <ProjectReference Include="..\BuildingBlocks\EventApp.Infrastructure\EventApp.Infrastructure.csproj" />
+    <ProjectReference Include="..\BuildingBlocks\EventApp.SharedKernel\EventApp.SharedKernel.csproj" />
+    <ProjectReference Include="..\Modules\Identity\Identity.Api\Identity.Api.csproj" />
+    <ProjectReference Include="..\Modules\Events\Events.Api\Events.Api.csproj" />
+    <ProjectReference Include="..\Modules\Venues\Venues.Api\Venues.Api.csproj" />
+    <ProjectReference Include="..\Modules\Bookings\Bookings.Api\Bookings.Api.csproj" />
+    <ProjectReference Include="..\Modules\Payments\Payments.Api\Payments.Api.csproj" />
+    <ProjectReference Include="..\Modules\Notifications\Notifications.Api\Notifications.Api.csproj" />
+  </ItemGroup>
+
+</Project>
