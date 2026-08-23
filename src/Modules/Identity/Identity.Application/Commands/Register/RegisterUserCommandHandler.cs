@@ -1,3 +1,4 @@
+using EventApp.SharedKernel;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using MediatR;
@@ -21,7 +22,7 @@ public class RegisterUserCommandHandler(
 
         var existing = await userRepository.GetByEmailAsync(normalizedEmail);
         if (existing is not null)
-            throw new InvalidOperationException("A user with this email already exists.");
+            throw new ConflictException("A user with this email already exists.");
 
         var hash = passwordHasher.Hash(request.Password);
         var user = User.Create(Guid.NewGuid(), request.Name, normalizedEmail, hash, "User");

@@ -264,3 +264,16 @@ Each Application project gets its own marker:
 - Never log: passwords, password hashes, email addresses, JWT tokens, connection strings, or secrets.
 - Use structured message templates with named parameters, not string interpolation.
 - Error cases (invalid credentials, duplicate email) are expected business failures and are logged at `Warning` level only when they indicate a system issue. Normal auth failures are not logged.
+
+## Exception Handling
+
+- Use a single global `IExceptionHandler` registered in `EventApp.Api` via `AddExceptionHandler<GlobalExceptionHandler>()`.
+- Map all exceptions to RFC 9457 `ProblemDetails` responses with the correct HTTP status code.
+- Expected business failures use typed application exceptions defined in `EventApp.SharedKernel`:
+  - `ConflictException` -> **409 Conflict** (e.g., duplicate email)
+  - `InvalidCredentialsException` -> **401 Unauthorized** (e.g., wrong password)
+  - `NotFoundException` -> **404 Not Found** (e.g., entity not found)
+  - `ValidationException` (FluentValidation) -> **400 Bad Request** with per-field errors
+- Unexpected/unhandled exceptions map to **500 Internal Server Error** with a safe generic message.
+- Log unexpected exceptions once at the global handler boundary. Do not log-and-rethrow.
+- Never expose internal error details, stack traces, or connection strings in responses.

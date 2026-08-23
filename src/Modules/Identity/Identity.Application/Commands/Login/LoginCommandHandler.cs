@@ -1,3 +1,4 @@
+using EventApp.SharedKernel;
 using Identity.Application.Abstractions;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -19,10 +20,10 @@ public class LoginCommandHandler(
 
         var user = await userRepository.GetByEmailAsync(normalizedEmail);
         if (user is null)
-            throw new InvalidOperationException("Invalid email or password.");
+            throw new InvalidCredentialsException();
 
         if (!passwordHasher.Verify(request.Password, user.PasswordHash))
-            throw new InvalidOperationException("Invalid email or password.");
+            throw new InvalidCredentialsException();
 
         logger.LogInformation(
             "Identity user {UserId} logged in as {Role}",

@@ -1,10 +1,12 @@
 using Bookings.Infrastructure.Persistence;
+using EventApp.Api.ExceptionHandling;
 using EventApp.Api.Seeding;
 using EventApp.Contracts;
 using EventApp.Contracts.Configuration;
 using EventApp.Infrastructure.Observability.Logging;
 using Events.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using Venues.Infrastructure.Persistence;
 using Identity.Api;
 using Events.Api;
@@ -29,8 +31,27 @@ try
 
     builder.Services.AddControllers();
     builder.Services.AddHealthChecks();
+    builder.Services.AddProblemDetails();
 
-    builder.Services.AddOpenApi();
+    builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+    builder.Services.AddOpenApi(options =>
+    {
+        options.AddDocumentTransformer((document, _, _) =>
+        {
+            document.Components ??= new OpenApiComponents();
+            document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+            {
+                Name = "Authorization",
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                In = ParameterLocation.Header,
+                Description = "Enter your JWT token"
+            };
+            return Task.CompletedTask;
+        });
+    });
 
     builder.Services.Configure<DatabaseOptions>(
         builder.Configuration.GetSection(DatabaseOptions.SectionName));
@@ -71,11 +92,19 @@ try
 
     app.UseCorrelationId();
     app.UseSerilogRequestLogging();
+    app.UseExceptionHandler();
 
     if (app.Environment.IsDevelopment())
     {
         app.MapOpenApi();
-        app.MapScalarApiReference();
+        app.MapScalarApiReference(options =>
+        {
+            options.AddHttpAuthentication("bearer", auth =>
+            {
+                auth.Token = "{token}";
+            });
+            options.AddPreferredSecuritySchemes("bearer");
+        });
     }
 
     app.UseHttpsRedirection();
