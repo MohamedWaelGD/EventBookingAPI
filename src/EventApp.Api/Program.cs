@@ -12,6 +12,7 @@ using Venues.Api;
 using Bookings.Api;
 using Payments.Api;
 using Notifications.Api;
+using Scalar.AspNetCore;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -27,8 +28,9 @@ try
     builder.Host.UseAppSerilog();
 
     builder.Services.AddControllers();
-    builder.Services.AddOpenApi();
     builder.Services.AddHealthChecks();
+
+    builder.Services.AddOpenApi();
 
     builder.Services.Configure<DatabaseOptions>(
         builder.Configuration.GetSection(DatabaseOptions.SectionName));
@@ -36,6 +38,8 @@ try
         builder.Configuration.GetSection(RedisOptions.SectionName));
     builder.Services.Configure<RabbitMqOptions>(
         builder.Configuration.GetSection(RabbitMqOptions.SectionName));
+    builder.Services.Configure<JwtOptions>(
+        builder.Configuration.GetSection(JwtOptions.SectionName));
 
     IModule[] modules =
     [
@@ -60,8 +64,9 @@ try
         var venuesDb = scope.ServiceProvider.GetRequiredService<VenuesDbContext>();
         var eventsDb = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
         var bookingsDb = scope.ServiceProvider.GetRequiredService<BookingsDbContext>();
+        var identityDb = scope.ServiceProvider.GetRequiredService<Identity.Infrastructure.Persistence.IdentityDbContext>();
 
-        await DevelopmentSeedData.SeedAsync(venuesDb, eventsDb, bookingsDb);
+        await DevelopmentSeedData.SeedAsync(venuesDb, eventsDb, bookingsDb, identityDb);
     }
 
     app.UseCorrelationId();
@@ -70,10 +75,11 @@ try
     if (app.Environment.IsDevelopment())
     {
         app.MapOpenApi();
+        app.MapScalarApiReference();
     }
 
     app.UseHttpsRedirection();
-    app.UseAuthorization();
+
     app.MapControllers();
     app.MapHealthChecks("/healthz");
 

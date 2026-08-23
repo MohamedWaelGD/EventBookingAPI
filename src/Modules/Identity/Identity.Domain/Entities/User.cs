@@ -12,6 +12,11 @@ public class User : AggregateRoot
 
     private User() { }
 
+    public void UpdateName(string name)
+    {
+        Name = name;
+    }
+
     public static User Create(Guid id, string name, string email, string passwordHash, string role)
     {
         var user = new User

@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Identity.Application\Identity.Application.csproj" />
     <ProjectReference Include="..\Identity.Infrastructure\Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\EventApp.Contracts\EventApp.Contracts.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

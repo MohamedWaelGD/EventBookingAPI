@@ -4,6 +4,9 @@ using Bookings.Infrastructure.Persistence;
 using Events.Domain.Entities;
 using Events.Domain.Enums;
 using Events.Infrastructure.Persistence;
+using Identity.Application.Abstractions;
+using Identity.Domain.Entities;
+using Identity.Infrastructure.Persistence;
 using Venues.Domain.Entities;
 using Venues.Infrastructure.Persistence;
 
@@ -11,6 +14,8 @@ namespace EventApp.Api.Seeding;
 
 public static class DevelopmentSeedData
 {
+    private static readonly Guid AdminUserId = Guid.Parse("50000000-0000-0000-0000-000000000001");
+    private static readonly Guid RegularUserId = Guid.Parse("50000000-0000-0000-0000-000000000002");
     private static readonly Guid VenueId = Guid.Parse("10000000-0000-0000-0000-000000000001");
     private static readonly Guid Seat1Id = Guid.Parse("20000000-0000-0000-0000-000000000001");
     private static readonly Guid Seat2Id = Guid.Parse("20000000-0000-0000-0000-000000000002");
@@ -21,14 +26,35 @@ public static class DevelopmentSeedData
     private static readonly Guid EventSeat2Id = Guid.Parse("40000000-0000-0000-0000-000000000002");
     private static readonly Guid EventSeat3Id = Guid.Parse("40000000-0000-0000-0000-000000000003");
 
+    private const string AdminEmail = "admin@eventapp.dev";
+    private const string UserEmail = "user@eventapp.dev";
+    private const string DefaultPassword = "Password123!";
+
     public static async Task SeedAsync(
         VenuesDbContext venuesDb,
         EventsDbContext eventsDb,
-        BookingsDbContext bookingsDb)
+        BookingsDbContext bookingsDb,
+        IdentityDbContext identityDb)
     {
+        var passwordHasher = new Identity.Infrastructure.Services.PasswordHasher();
+
+        await SeedIdentityAsync(identityDb, passwordHasher);
         await SeedVenuesAsync(venuesDb);
         await SeedEventsAsync(eventsDb);
         await SeedBookingsAsync(bookingsDb);
+    }
+
+    private static async Task SeedIdentityAsync(IdentityDbContext db, IPasswordHasher passwordHasher)
+    {
+        if (await db.Users.FindAsync(AdminUserId) is not null) return;
+
+        var adminHash = passwordHasher.Hash(DefaultPassword);
+        var userHash = passwordHasher.Hash(DefaultPassword);
+
+        db.Users.AddRange(
+            User.Create(AdminUserId, "Admin User", AdminEmail, adminHash, "Admin"),
+            User.Create(RegularUserId, "Regular User", UserEmail, userHash, "User"));
+        await db.SaveChangesAsync();
     }
 
     private static async Task SeedVenuesAsync(VenuesDbContext db)

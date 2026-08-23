@@ -49,6 +49,16 @@ requested seats atomically. Returns 409 if any seat is already reserved.
 
 Document endpoints before merging. Do not add endpoints without a corresponding entry.
 
+## API Documentation (Scalar / OpenAPI)
+
+- Every API endpoint must have OpenAPI metadata so Scalar can display it.
+- Use `.WithName()` for a unique operation ID.
+- Use `.WithSummary()` for a short human-readable title.
+- Use `.WithDescription()` for detailed behavior and constraints.
+- Use `.Produces<T>()` and `.Produces(statusCode)` for every possible HTTP response.
+- Scalar UI is available at `/scalar/v1` in Development.
+- OpenAPI JSON is available at `/openapi/v1.json` in Development.
+
 ## Booking Reliability
 
 - Seat reservation correctness is database-authoritative: reserve all requested seats atomically and prevent concurrent reservations for the same event seat from both succeeding. Use the documented `RowVersion` concurrency tokens and `(EventId, SeatId)` uniqueness.
@@ -102,3 +112,155 @@ Document endpoints before merging. Do not add endpoints without a corresponding 
 - Do not seed placeholder passwords or dummy hashes; defer Identity user seeding until the password hasher is implemented (Phase 3).
 - Ensure seed data is self-contained within module boundaries; do not reference entities from other modules unless the dependency is already established.
 - Seed methods must be idempotent (check for existing records before inserting).
+
+## CQRS Pattern
+
+Every module uses CQRS through MediatR. Commands change state, queries read state.
+
+### Structure
+
+Each module's Application project is organized as:
+
+```
+<Module>.Application/
+  Commands/
+    Register/
+      RegisterUserCommand.cs          (request record)
+      RegisterUserCommandValidator.cs (FluentValidation)
+      RegisterUserCommandHandler.cs   (handler with ILogger<T>)
+    Login/
+      LoginCommand.cs
+      LoginCommandValidator.cs
+      LoginCommandHandler.cs
+  Queries/
+    GetProfile/
+      GetProfileQuery.cs
+      GetProfileQueryValidator.cs
+      GetProfileQueryHandler.cs
+```
+
+### Rules
+
+- **Commands** modify persistent state. Each command handler must call the unit of work `SaveChangesAsync` exactly once after the state change succeeds.
+- **Queries** never modify state. Query handlers must never call `SaveChangesAsync`.
+- Handlers log meaningful state transitions with injected `ILogger<T>`. Use structured message templates, never string interpolation or sensitive data.
+- Endpoints are thin: they map HTTP to a command/query and send it via `ISender`. No business logic in endpoints.
+- Every request-bearing command or query must have a FluentValidation validator.
+- Do not put validation logic in handlers or domain entities for cross-cutting validation rules.
+
+### Example Command
+
+```csharp
+public record RegisterUserCommand(
+    string Name,
+    string Email,
+    string Password) : IRequest<AuthResponse>;
+```
+
+### Example Handler
+
+```csharp
+public class RegisterUserCommandHandler(
+    IUserRepository userRepository,
+    IPasswordHasher passwordHasher,
+    IJwtTokenGenerator jwtTokenGenerator,
+    IIdentityUnitOfWork unitOfWork,
+    ILogger<RegisterUserCommandHandler> logger)
+    : IRequestHandler<RegisterUserCommand, AuthResponse>
+{
+    public async Task<AuthResponse> Handle(
+        RegisterUserCommand request,
+        CancellationToken cancellationToken)
+    {
+        var user = User.Create(...);
+        userRepository.Add(user);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation(
+            "Identity user {UserId} registered with role {Role}",
+            user.Id,
+            user.Role);
+
+        return new AuthResponse(...);
+    }
+}
+```
+
+### Example Validator
+
+```csharp
+public class RegisterUserCommandValidator
+    : AbstractValidator<RegisterUserCommand>
+{
+    public RegisterUserCommandValidator()
+    {
+        RuleFor(x => x.Name)
+            .NotEmpty()
+            .MaximumLength(200);
+
+        RuleFor(x => x.Email)
+            .NotEmpty()
+            .EmailAddress()
+            .MaximumLength(320);
+
+        RuleFor(x => x.Password)
+            .NotEmpty()
+            .MinimumLength(8);
+    }
+}
+```
+
+### Unit of Work
+
+- Each module has its own `I<Module>UnitOfWork` with a single `SaveChangesAsync(CancellationToken)` method.
+- Implementations delegate to `DbContext.SaveChangesAsync`.
+- Use a unit of work for commands that change state. Read-only operations (queries, login) do not use it.
+
+### FluentValidation Pipeline
+
+- Register FluentValidation validators via assembly scanning.
+- Register a MediatR `IPipelineBehavior<TRequest, TResponse>` that runs all validators before the handler.
+- On validation failure, return a `ValidationException` (or similar) caught by global exception handling and mapped to `400 Bad Request`.
+- Validators run before the handler; the handler never sees invalid input.
+
+### Assembly Markers for Module Registration
+
+Each module's Application project must have an empty static marker class:
+
+```csharp
+namespace Identity.Application;
+
+public static class IdentityApplicationAssemblyMarker;
+```
+
+Use the marker to obtain the Application assembly for MediatR and FluentValidation scanning:
+
+```csharp
+var applicationAssembly = typeof(IdentityApplicationAssemblyMarker).Assembly;
+
+services.AddMediatR(cfg =>
+    cfg.RegisterServicesFromAssembly(applicationAssembly));
+
+services.AddValidatorsFromAssembly(applicationAssembly);
+```
+
+Do **not** use `Assembly.GetExecutingAssembly()` — it returns the Api assembly, not the Application assembly where handlers and validators live. Do **not** use a specific command/query type — it works but obscures the intent. The marker makes it explicit that the entire Application layer is scanned.
+
+Each Application project gets its own marker:
+- `IdentityApplicationAssemblyMarker`
+- `EventsApplicationAssemblyMarker`
+- `VenuesApplicationAssemblyMarker`
+- `BookingsApplicationAssemblyMarker`
+- `PaymentsApplicationAssemblyMarker`
+- `NotificationsApplicationAssemblyMarker`
+
+## Logging in Handlers
+
+- Inject `ILogger<THandler>` into every command/query handler.
+- Log only meaningful state transitions after persistence succeeds. Examples:
+  - User registered: `Identity user {UserId} registered with role {Role}`
+  - Login succeeded: `Identity user {UserId} logged in as {Role}`
+  - Profile updated: `Identity user {UserId} profile updated`
+- Never log: passwords, password hashes, email addresses, JWT tokens, connection strings, or secrets.
+- Use structured message templates with named parameters, not string interpolation.
+- Error cases (invalid credentials, duplicate email) are expected business failures and are logged at `Warning` level only when they indicate a system issue. Normal auth failures are not logged.
