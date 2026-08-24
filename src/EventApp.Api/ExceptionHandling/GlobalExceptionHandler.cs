@@ -40,16 +40,16 @@ public class GlobalExceptionHandler : IExceptionHandler
             return true;
         }
 
-        var (statusCode, detail) = exception switch
+        var (statusCode, detail, extensions) = exception switch
         {
             ConflictException ex =>
-                (StatusCodes.Status409Conflict, ex.Message),
+                (StatusCodes.Status409Conflict, ex.Message, ex.ExtensionData),
             InvalidCredentialsException =>
-                (StatusCodes.Status401Unauthorized, "Invalid email or password."),
+                (StatusCodes.Status401Unauthorized, "Invalid email or password.", null),
             NotFoundException ex =>
-                (StatusCodes.Status404NotFound, ex.Message),
+                (StatusCodes.Status404NotFound, ex.Message, null),
             _ =>
-                (StatusCodes.Status500InternalServerError, "An unexpected error occurred.")
+                (StatusCodes.Status500InternalServerError, "An unexpected error occurred.", null)
         };
 
         if (statusCode >= 500)
@@ -59,14 +59,24 @@ public class GlobalExceptionHandler : IExceptionHandler
 
         httpContext.Response.StatusCode = statusCode;
 
-        await httpContext.Response.WriteAsJsonAsync(new ProblemDetails
+        var problemDetails = new ProblemDetails
         {
             Status = statusCode,
             Title = GetTitle(statusCode),
             Detail = detail,
             Type = $"https://httpstatuses.com/{statusCode}",
             Instance = httpContext.Request.Path
-        }, cancellationToken);
+        };
+
+        if (extensions is { Count: > 0 })
+        {
+            foreach (var kvp in extensions)
+            {
+                problemDetails.Extensions[kvp.Key] = kvp.Value;
+            }
+        }
+
+        await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
 
         return true;
     }
@@ -79,5 +89,4 @@ public class GlobalExceptionHandler : IExceptionHandler
         409 => "Conflict",
         _ => "Error"
     };
-
 }

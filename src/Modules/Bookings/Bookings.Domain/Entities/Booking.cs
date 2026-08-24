@@ -47,6 +47,28 @@ public class Booking : AggregateRoot
 
     public void SetReservedUntil(DateTimeOffset? reservedUntil) => ReservedUntil = reservedUntil;
 
+    public void CancelPending(DateTimeOffset utcNow)
+    {
+        if (Status == BookingStatus.Pending && ReservedUntil.HasValue && ReservedUntil.Value > utcNow)
+        {
+            SetStatus(BookingStatus.Cancelled);
+            return;
+        }
+        if (Status == BookingStatus.Pending && ReservedUntil.HasValue && ReservedUntil.Value <= utcNow)
+        {
+            SetStatus(BookingStatus.Expired);
+            return;
+        }
+        throw new ConflictException($"Booking {Id} cannot be cancelled from status {Status}.");
+    }
+
+    public void ExpirePending(DateTimeOffset utcNow)
+    {
+        if (Status != BookingStatus.Pending || !ReservedUntil.HasValue || ReservedUntil.Value > utcNow)
+            return;
+        SetStatus(BookingStatus.Expired);
+    }
+
     private void RecalculateTotal()
     {
         TotalAmount = _items.Sum(i => i.UnitPrice);

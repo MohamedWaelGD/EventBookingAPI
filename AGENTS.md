@@ -4,9 +4,9 @@
 
 - `EventApp.slnx` contains a .NET 10 modular monolith with isolated Identity, Events, Venues, Bookings, Payments, and Notifications modules.
 - The API host (`EventApp.Api`) and worker host (`EventApp.Workers`) start successfully with module registration seams in place.
-- Module domains are empty shells; no entities, DbContexts, migrations, or business logic exist yet.
+- Module domains are populated with entities, DbContexts, migrations, and business logic through Phase 5.
 - Docker Compose provides local SQL Server, Redis, and RabbitMQ. The API is horizontally ready and stateless.
-- Treat `docs/` as the implementation blueprint, not as a description of existing code. Every roadmap phase remains unchecked in `docs/Roadmap.md` (except Phase 1).
+- Treat `docs/` as the implementation blueprint, not as a description of existing code. Completed roadmap phases are checked in `docs/Roadmap.md`.
 - Use SQL Server for the relational database. Do not introduce PostgreSQL despite older docs listing it as an alternative.
 
 ## Source-of-Truth Docs
@@ -87,6 +87,7 @@ Document endpoints before merging. Do not add endpoints without a corresponding 
 - Keep domain entities in the module's `Domain/Entities/` directory.
 - Keep domain enums in the module's `Domain/Enums/` directory.
 - Do not colocate enum declarations with entity classes unless the enum is a private implementation detail.
+- Each repository, unit of work, and abstraction interface must live in its own dedicated file. Never colocate multiple classes or interfaces in a single file.
 - Example structure:
   ```
   <Module>.Domain/
@@ -96,6 +97,17 @@ Document endpoints before merging. Do not add endpoints without a corresponding 
     Enums/
       BookingStatus.cs
       EventSeatStatus.cs
+  <Module>.Application/
+    Abstractions/
+      IBookingRepository.cs
+      IBookingsUnitOfWork.cs
+      IBookingEventSeatRepository.cs
+  <Module>.Infrastructure/
+    Persistence/
+      Repositories/
+        BookingRepository.cs
+        BookingsUnitOfWork.cs
+        BookingEventSeatRepository.cs
   ```
 
 ## EF Core Design-Time Factories

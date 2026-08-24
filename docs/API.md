@@ -315,3 +315,85 @@ Requires a valid JWT in the Authorization header.
 - 403 Forbidden: User is not an admin
 - 404 Not Found: Event or venue not found
 - 409 Conflict: Event is not a draft
+
+## Booking Seats
+
+### Get Available Seats
+
+**Method**: GET
+**Path**: /api/events/{eventId}/seats/availability
+
+**Description**: Returns all seats for an event with their availability status.
+Seats that are `Available` or whose pending reservation has expired are reported
+as available. Expired-held seats are not mutated during the query. Public endpoint.
+
+**Results**:
+- 200 OK: Returns availability summary with totalSeats, availableSeats, and seat list
+
+## Bookings
+
+### Create Booking
+
+**Method**: POST
+**Path**: /api/bookings
+
+**Description**: Reserves one or more available seats for a published event.
+All requested seats must be unique, belong to the specified event, and be
+currently available. Expired pending reservations for the requested seats are
+lazily released within the same transaction before availability is checked.
+The server calculates all prices from persisted EventSeat records.
+The booking starts in `Pending` status with a configurable reservation window
+(default 10 minutes). An outbox message is persisted in the same transaction.
+
+**Results**:
+- 201 Created: Booking created with reserved seats, booking detail, and reservation expiry
+- 400 Bad Request: Validation failed
+- 401 Unauthorized: Missing or invalid token
+- 404 Not Found: Event or seat not found
+- 409 Conflict: Event not bookable, booking deadline passed, event started, or one or more seats unavailable. Conflict response includes `unavailableSeatIds` extension.
+
+### Get My Bookings
+
+**Method**: GET
+**Path**: /api/bookings
+
+**Description**: Returns a paginated list of bookings owned by the currently
+authenticated user, ordered by creation date descending.
+
+**Query Parameters**:
+- `page` (optional): Page number, default 1
+- `pageSize` (optional): Page size, default 20
+
+**Results**:
+- 200 OK: Returns paginated bookings list
+- 401 Unauthorized: Missing or invalid token
+
+### Get Booking
+
+**Method**: GET
+**Path**: /api/bookings/{bookingId}
+
+**Description**: Returns the full detail of a specific booking, including all
+booking items. Only the booking owner can access this endpoint.
+
+**Results**:
+- 200 OK: Returns booking detail with items
+- 401 Unauthorized: Missing or invalid token
+- 404 Not Found: Booking not found or not owned by the user
+
+### Cancel Booking
+
+**Method**: POST
+**Path**: /api/bookings/{bookingId}/cancel
+
+**Description**: Cancels a pending booking that has not yet expired, releasing
+all held seats back to available. If the booking's reservation window has
+already elapsed, the booking is expired instead of cancelled. Only the booking
+owner may cancel.
+
+**Results**:
+- 200 OK: Booking cancelled (or expired), seats released
+- 400 Bad Request: Validation failed
+- 401 Unauthorized: Missing or invalid token
+- 404 Not Found: Booking not found or not owned by the user
+- 409 Conflict: Booking cannot be cancelled from its current status

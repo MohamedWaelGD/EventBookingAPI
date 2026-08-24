@@ -23,6 +23,14 @@ public class BookingEventSeatRepository : IBookingEventSeatRepository
             .ToListAsync(ct);
     }
 
+    public async Task<List<EventSeat>> GetByEventIdAndSeatIdsAsync(
+        Guid eventId, IReadOnlyList<Guid> seatIds, CancellationToken ct = default)
+    {
+        return await _db.EventSeats
+            .Where(es => es.EventId == eventId && seatIds.Contains(es.SeatId))
+            .ToListAsync(ct);
+    }
+
     public void AddRange(IEnumerable<EventSeat> eventSeats)
     {
         _db.EventSeats.AddRange(eventSeats);
@@ -31,17 +39,5 @@ public class BookingEventSeatRepository : IBookingEventSeatRepository
     public void RemoveRange(IEnumerable<EventSeat> eventSeats)
     {
         _db.EventSeats.RemoveRange(eventSeats);
-    }
-}
-
-public class BookingsUnitOfWork : IBookingsUnitOfWork
-{
-    private readonly BookingsDbContext _db;
-
-    public BookingsUnitOfWork(BookingsDbContext db) => _db = db;
-
-    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        return await _db.SaveChangesAsync(cancellationToken);
     }
 }

@@ -15,6 +15,11 @@ public class EventCatalogService : IEventCatalog
         var ev = await _db.Events.FindAsync(eventId);
         if (ev is null) return null;
 
-        return new EventCatalogResult(ev.Id, ev.VenueId, ev.Status.ToString());
+        return new EventCatalogResult(
+            ev.Id,
+            ev.VenueId,
+            ev.Status.ToString(),
+            ev.StartsAt,
+            ev.BookingClosesAt);
     }
 }

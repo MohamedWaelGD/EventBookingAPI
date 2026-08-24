@@ -2,9 +2,11 @@ using Bookings.Api.Endpoints;
 using Bookings.Application;
 using Bookings.Application.Abstractions;
 using Bookings.Infrastructure.Persistence;
+using Bookings.Infrastructure.Persistence.Queries;
 using Bookings.Infrastructure.Persistence.Repositories;
 using EventApp.Contracts;
 using EventApp.Contracts.Configuration;
+using EventApp.SharedKernel;
 using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -25,8 +27,16 @@ public class BookingsModule : IModule
             options.UseSqlServer(dbOptions.ConnectionString);
         });
 
+        services.Configure<BookingOptions>(
+            services.BuildServiceProvider().GetRequiredService<IConfiguration>()
+                .GetSection(BookingOptions.SectionName));
+
         services.AddScoped<IBookingEventSeatRepository, BookingEventSeatRepository>();
+        services.AddScoped<IBookingsRepository, BookingsRepository>();
         services.AddScoped<IBookingsUnitOfWork, BookingsUnitOfWork>();
+        services.AddScoped<BookingQueryService>();
+
+        services.AddSingleton<IDateTimeClock, UtcDateTimeClock>();
 
         var applicationAssembly = typeof(BookingsApplicationAssemblyMarker).Assembly;
         services.AddMediatR(cfg =>
@@ -40,5 +50,6 @@ public class BookingsModule : IModule
     public void ConfigureApp(WebApplication app)
     {
         app.MapBookingInventoryEndpoints();
+        app.MapBookingEndpoints();
     }
 }

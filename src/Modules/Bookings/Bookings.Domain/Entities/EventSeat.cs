@@ -26,5 +26,19 @@ public class EventSeat : AggregateRoot
         return eventSeat;
     }
 
+    public void Reserve()
+    {
+        if (Status != EventSeatStatus.Available)
+            throw new ConflictException($"Event seat {Id} is not available for reservation.");
+        Status = EventSeatStatus.Reserved;
+    }
+
+    public void Release()
+    {
+        if (Status != EventSeatStatus.Reserved)
+            return;
+        Status = EventSeatStatus.Available;
+    }
+
     public void SetStatus(EventSeatStatus status) => Status = status;
 }

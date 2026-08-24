@@ -43,14 +43,14 @@ Build the Event Booking API as a **Modular Monolith** while using AI heavily for
 
 ## Phase 5 — Booking Core
 
-- [ ]  Implement seat availability queries
-- [ ]  Implement seat reservation
-- [ ]  Implement booking creation
-- [ ]  Implement booking cancellation
-- [ ]  Add booking status lifecycle
-- [ ]  Add database transactions
-- [ ]  Handle concurrent seat reservations
-- [ ]  Add optimistic concurrency control
+- [x]  Implement seat availability queries
+- [x]  Implement seat reservation
+- [x]  Implement booking creation
+- [x]  Implement booking cancellation
+- [x]  Add booking status lifecycle
+- [x]  Add database transactions
+- [x]  Handle concurrent seat reservations
+- [x]  Add optimistic concurrency control
 
 ## Phase 6 — Redis Caching
 

@@ -8,8 +8,3 @@ public interface IEventRepository
     void Add(Event eventEntity);
     void Delete(Event eventEntity);
 }
-
-public interface IEventsUnitOfWork
-{
-    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
-}

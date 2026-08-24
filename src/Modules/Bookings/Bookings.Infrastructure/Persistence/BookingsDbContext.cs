@@ -1,5 +1,4 @@
 using Bookings.Domain.Entities;
-using Bookings.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bookings.Infrastructure.Persistence;
@@ -9,6 +8,7 @@ public class BookingsDbContext : DbContext
     public DbSet<EventSeat> EventSeats => Set<EventSeat>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<BookingItem> BookingItems => Set<BookingItem>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public BookingsDbContext(DbContextOptions<BookingsDbContext> options) : base(options) { }
 
