@@ -1,9 +1,13 @@
-namespace EventApp.Contracts.Modules.Bookings;
+namespace EventApp.Contracts.Modules.Payments;
 
 public sealed record PaymentCompletedIntegrationEvent : IntegrationEvents.IIntegrationEvent
 {
-    public Guid EventId { get; init; } = Guid.NewGuid();
+    public Guid MessageId { get; init; } = Guid.NewGuid();
+    public Guid EventId { get; init; }
+    public Guid? CorrelationId { get; init; }
     public Guid BookingId { get; init; }
+    public Guid UserId { get; init; }
     public Guid PaymentId { get; init; }
+    public decimal Amount { get; init; }
     public DateTime OccurredOn { get; init; } = DateTime.UtcNow;
 }

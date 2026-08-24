@@ -73,13 +73,13 @@ Build the Event Booking API as a **Modular Monolith** while using AI heavily for
 
 ## Phase 8 — RabbitMQ & Messaging
 
-- [ ]  Add RabbitMQ infrastructure
-- [ ]  Define integration events
-- [ ]  Publish booking events
-- [ ]  Create message consumers
-- [ ]  Add notification processing
-- [ ]  Add payment-processing simulation
-- [ ]  Separate synchronous and asynchronous workflows
+- [x]  Add RabbitMQ infrastructure
+- [x]  Define integration events
+- [x]  Publish booking events
+- [x]  Create message consumers
+- [x]  Add notification processing
+- [x]  Add payment-processing simulation
+- [x]  Separate synchronous and asynchronous workflows
 
 ## Phase 9 — Reliable Messaging
 

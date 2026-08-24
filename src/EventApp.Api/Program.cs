@@ -5,6 +5,7 @@ using EventApp.Contracts;
 using EventApp.Contracts.Abstractions;
 using EventApp.Contracts.Configuration;
 using EventApp.Infrastructure.Caching;
+using EventApp.Infrastructure.Messaging;
 using EventApp.Infrastructure.Observability.Logging;
 using Events.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -83,6 +84,8 @@ try
     builder.Services.AddSingleton<IDistributedCache, RedisCacheService>();
     builder.Services.AddSingleton<ISeatHoldStore, RedisSeatHoldStore>();
 
+    builder.Services.AddRabbitMqInfrastructure();
+
     IModule[] modules =
     [
         new IdentityModule(),
@@ -141,6 +144,8 @@ try
     {
         module.ConfigureApp(app);
     }
+
+    await app.Services.InitializeRabbitMqAsync();
 
     app.Run();
 }

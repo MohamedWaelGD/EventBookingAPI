@@ -1,12 +1,24 @@
+using Bookings.Application;
 using Bookings.Application.Abstractions;
 using Bookings.Infrastructure.Persistence;
 using Bookings.Infrastructure.Persistence.Repositories;
 using EventApp.Contracts.Abstractions;
 using EventApp.Contracts.Configuration;
 using EventApp.Infrastructure.Caching;
+using EventApp.Infrastructure.Messaging;
 using EventApp.SharedKernel;
 using EventApp.Workers;
+using EventApp.Workers.Consumers;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Payments.Application;
+using Payments.Application.Abstractions;
+using Payments.Infrastructure.Persistence;
+using Payments.Infrastructure.Persistence.Repositories;
+using Notifications.Application;
+using Notifications.Application.Abstractions;
+using Notifications.Infrastructure.Persistence;
+using Notifications.Infrastructure.Persistence.Repositories;
 using Serilog;
 using Serilog.Events;
 using StackExchange.Redis;
@@ -51,10 +63,47 @@ try
             options.UseSqlServer(dbOptions.ConnectionString);
         });
 
+        services.AddDbContext<PaymentsDbContext>((_, options) =>
+        {
+            var dbOptions = context.Configuration
+                .GetSection(DatabaseOptions.SectionName)
+                .Get<DatabaseOptions>()!;
+            options.UseSqlServer(dbOptions.ConnectionString);
+        });
+
+        services.AddDbContext<NotificationsDbContext>((_, options) =>
+        {
+            var dbOptions = context.Configuration
+                .GetSection(DatabaseOptions.SectionName)
+                .Get<DatabaseOptions>()!;
+            options.UseSqlServer(dbOptions.ConnectionString);
+        });
+
         services.AddScoped<IBookingEventSeatRepository, BookingEventSeatRepository>();
         services.AddScoped<IBookingsRepository, BookingsRepository>();
         services.AddScoped<IBookingsUnitOfWork, BookingsUnitOfWork>();
+
+        services.AddScoped<IPaymentsRepository, PaymentsRepository>();
+        services.AddScoped<IPaymentsUnitOfWork, PaymentsUnitOfWork>();
+
+        services.AddScoped<INotificationsRepository, NotificationsRepository>();
+        services.AddScoped<INotificationsUnitOfWork, NotificationsUnitOfWork>();
+
         services.AddSingleton<IDateTimeClock, UtcDateTimeClock>();
+
+        var bookingsAppAssembly = typeof(BookingsApplicationAssemblyMarker).Assembly;
+        services.AddMediatR(cfg =>
+            cfg.RegisterServicesFromAssembly(bookingsAppAssembly));
+
+        var paymentsAppAssembly = typeof(PaymentsApplicationAssemblyMarker).Assembly;
+        services.AddMediatR(cfg =>
+            cfg.RegisterServicesFromAssembly(paymentsAppAssembly));
+
+        var notificationsAppAssembly = typeof(NotificationsApplicationAssemblyMarker).Assembly;
+        services.AddMediatR(cfg =>
+            cfg.RegisterServicesFromAssembly(notificationsAppAssembly));
+
+        services.AddRabbitMqInfrastructure();
 
         var redisConfig = context.Configuration
             .GetSection(RedisOptions.SectionName)
@@ -77,9 +126,14 @@ try
         services.AddSingleton<ISeatHoldStore, RedisSeatHoldStore>();
 
         services.AddHostedService<ExpirationWorker>();
+        services.AddHostedService<PaymentsConsumer>();
+        services.AddHostedService<NotificationsConsumer>();
     });
 
     var host = builder.Build();
+
+    await host.Services.InitializeRabbitMqAsync();
+
     await host.RunAsync();
 }
 catch (Exception ex)

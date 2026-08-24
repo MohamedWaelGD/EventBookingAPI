@@ -1,8 +1,9 @@
-using System.Text.Json;
+using System.Diagnostics;
 using EventApp.Contracts.Abstractions;
 using EventApp.Contracts.Caching;
 using EventApp.Contracts.Configuration;
 using EventApp.Contracts.Modules.Bookings;
+using EventApp.Contracts.Messaging;
 using EventApp.SharedKernel;
 using Bookings.Application.Abstractions;
 using Bookings.Domain.Entities;
@@ -18,6 +19,7 @@ public class CreateBookingCommandHandler(
     IBookingsRepository bookingsRepository,
     IBookingsUnitOfWork unitOfWork,
     IEventCatalog eventCatalog,
+    IMessagePublisher messagePublisher,
     IOptions<BookingOptions> bookingOptions,
     IOptions<RedisOptions> redisOptions,
     IDistributedCache cache,
@@ -122,19 +124,30 @@ public class CreateBookingCommandHandler(
 
             bookingsRepository.Add(booking);
 
-            var outboxMessage = OutboxMessage.Create(
-                Guid.NewGuid(),
-                typeof(BookingCreatedIntegrationEvent).FullName!,
-                JsonSerializer.Serialize(new BookingCreatedIntegrationEvent
-                {
-                    EventId = request.EventId,
-                    UserId = request.UserId,
-                    BookingId = booking.Id,
-                    OccurredOn = DateTime.UtcNow
-                }),
-                DateTime.UtcNow);
-
             await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            var bookingEvent = new BookingCreatedIntegrationEvent
+            {
+                EventId = request.EventId,
+                UserId = request.UserId,
+                BookingId = booking.Id,
+                TotalAmount = booking.TotalAmount,
+                ReservationExpiresAt = reservationUntil.UtcDateTime,
+                OccurredOn = DateTime.UtcNow,
+                CorrelationId = TryGetCorrelationId()
+            };
+
+            try
+            {
+                await messagePublisher.PublishAsync(bookingEvent, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(
+                    ex,
+                    "Failed to publish BookingCreated for {BookingId}. Booking was persisted.",
+                    booking.Id);
+            }
 
             await cache.RemoveAsync(CacheKeys.Availability(request.EventId), cancellationToken);
 
@@ -160,5 +173,13 @@ public class CreateBookingCommandHandler(
                 request.EventId, request.EventSeatIds, bookingId, cancellationToken);
             throw;
         }
+    }
+
+    private static Guid? TryGetCorrelationId()
+    {
+        var activityId = Activity.Current?.Id;
+        if (Guid.TryParse(activityId, out var correlationId))
+            return correlationId;
+        return null;
     }
 }
