@@ -289,3 +289,50 @@ Each Application project gets its own marker:
 - Unexpected/unhandled exceptions map to **500 Internal Server Error** with a safe generic message.
 - Log unexpected exceptions once at the global handler boundary. Do not log-and-rethrow.
 - Never expose internal error details, stack traces, or connection strings in responses.
+
+## Unit Tests
+
+All domain entities and FluentValidation validators must have focused unit tests under `/tests/UnitTests`.
+
+When adding or modifying:
+- Domain entity methods (state transitions, invariants, business rules) — add or update domain unit tests.
+- FluentValidation validators — add or update validator unit tests.
+- Keep tests independent of infrastructure (no EF Core, no databases, no HTTP).
+- Use `xUnit` and `FluentValidation` test patterns already established in `UnitTests.csproj`.
+
+Unit test project structure:
+```
+tests/UnitTests/
+  UnitTests.csproj
+  IdentityValidatorTests.cs
+  EventsDomainTests.cs
+  BookingsDomainTests.cs
+  VenuesDomainTests.cs
+  BookingsValidatorTests.cs
+  ValidatorTests.cs
+```
+
+Domain test coverage targets:
+- `Event` entity: `Create`, `UpdateDetails` (draft vs non-draft), `Publish` (valid, non-draft, past dates, wrong ordering), `Cancel` (valid, already cancelled, completed), `Complete` (valid, non-published).
+- `Booking` entity: `Create`, `AddItem`/total recalculation, `SetStatus`, `SetReservedUntil`, `CancelPending` (valid, expired, wrong status), `ExpirePending` (valid, not expired, no expiry, wrong status).
+- `EventSeat` entity: `Create`, `Reserve` (valid, non-available), `Release` (valid, non-reserved), `SetStatus`.
+- `BookingItem` entity: `Create`.
+- `OutboxMessage` entity: `Create`, `MarkProcessed`, `MarkFailed`.
+- `Venue` entity: `Create`, `UpdateDetails`.
+- `Seat` entity: `Create`, `UpdateDetails`.
+
+Validator test coverage targets (all fields: empty, null, max length, invalid format):
+- `RegisterUserCommandValidator`: Name, Email, Password.
+- `LoginCommandValidator`: Email, Password.
+- `UpdateProfileCommandValidator`: UserId, Name.
+- `GetProfileQueryValidator`: UserId.
+- `CreateVenueCommandValidator`: Name, Address.
+- `UpdateVenueCommandValidator`: VenueId, Name, Address.
+- `AddSeatsCommandValidator`: VenueId, Seats (empty, max 5000, child rules).
+- `UpdateSeatCommandValidator`: VenueId, SeatId, child rules.
+- `DeleteSeatCommandValidator`: VenueId, SeatId.
+- `CreateEventCommandValidator`: VenueId, Name, Description, BookingClosesAt < StartsAt.
+- `UpdateEventCommandValidator`: EventId, Name, Description, BookingClosesAt < StartsAt.
+- `CreateBookingCommandValidator`: UserId, EventId, EventSeatIds (empty, empty GUID, duplicates).
+- `CancelBookingCommandValidator`: UserId, BookingId.
+- `ProvisionInventoryCommandValidator`: EventId, VenueId, Seats (empty, zero price, duplicates).
