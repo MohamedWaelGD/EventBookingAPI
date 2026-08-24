@@ -1,3 +1,5 @@
+using EventApp.Contracts.Abstractions;
+using EventApp.Contracts.Caching;
 using EventApp.SharedKernel;
 using Bookings.Application.Abstractions;
 using Bookings.Domain.Enums;
@@ -11,6 +13,7 @@ public class CancelBookingCommandHandler(
     IBookingEventSeatRepository eventSeatRepository,
     IBookingsUnitOfWork unitOfWork,
     IDateTimeClock clock,
+    IDistributedCache cache,
     ILogger<CancelBookingCommandHandler> logger)
     : IRequestHandler<CancelBookingCommand, CancelBookingResponse>
 {
@@ -63,6 +66,8 @@ public class CancelBookingCommandHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await cache.RemoveAsync(CacheKeys.Availability(booking.EventId), cancellationToken);
 
         logger.LogInformation(
             "Booking {BookingId} cancelled by user {UserId}",

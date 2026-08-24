@@ -1,5 +1,6 @@
 using System.Text.Json;
 using EventApp.Contracts.Abstractions;
+using EventApp.Contracts.Caching;
 using EventApp.Contracts.Configuration;
 using EventApp.Contracts.Modules.Bookings;
 using EventApp.SharedKernel;
@@ -18,6 +19,7 @@ public class CreateBookingCommandHandler(
     IBookingsUnitOfWork unitOfWork,
     IEventCatalog eventCatalog,
     IOptions<BookingOptions> bookingOptions,
+    IDistributedCache cache,
     ILogger<CreateBookingCommandHandler> logger)
     : IRequestHandler<CreateBookingCommand, CreateBookingResponse>
 {
@@ -108,6 +110,8 @@ public class CreateBookingCommandHandler(
             DateTime.UtcNow);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await cache.RemoveAsync(CacheKeys.Availability(request.EventId), cancellationToken);
 
         logger.LogInformation(
             "Booking {BookingId} created for user {UserId} with {SeatCount} seats, expires at {ReservedUntil}",

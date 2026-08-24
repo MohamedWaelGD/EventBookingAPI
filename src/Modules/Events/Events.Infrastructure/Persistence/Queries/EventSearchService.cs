@@ -1,16 +1,30 @@
+using EventApp.Contracts.Abstractions;
+using EventApp.Contracts.Caching;
+using EventApp.Contracts.Configuration;
 using Events.Application.DTOs;
 using Events.Application.Queries.SearchPublishedEvents;
 using Events.Domain.Enums;
 using Events.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Events.Infrastructure.Persistence.Queries;
 
 public class EventSearchService
 {
     private readonly EventsDbContext _db;
+    private readonly IDistributedCache _cache;
+    private readonly RedisOptions _redisOptions;
 
-    public EventSearchService(EventsDbContext db) => _db = db;
+    public EventSearchService(
+        EventsDbContext db,
+        IDistributedCache cache,
+        IOptions<RedisOptions> redisOptions)
+    {
+        _db = db;
+        _cache = cache;
+        _redisOptions = redisOptions.Value;
+    }
 
     public async Task<EventSearchResult> SearchPublishedEventsAsync(
         string? search,
@@ -23,6 +37,13 @@ public class EventSearchService
         int pageSize,
         CancellationToken ct = default)
     {
+        var cacheKey = CacheKeys.EventSearch(search, venueId, startsFrom, startsTo, sortBy, sortOrder, page, pageSize);
+        var ttl = TimeSpan.FromSeconds(_redisOptions.EventSearchTtlSeconds);
+
+        var cached = await _cache.GetAsync<EventSearchResult>(cacheKey, ct);
+        if (cached is not null)
+            return cached;
+
         var query = _db.Events
             .AsNoTracking()
             .Where(e => e.Status == EventStatus.Published);
@@ -69,12 +90,23 @@ public class EventSearchService
 
         var totalPages = (int)Math.Ceiling((double)totalCount / pageSize);
 
-        return new EventSearchResult(items, totalCount, page, pageSize, totalPages);
+        var result = new EventSearchResult(items, totalCount, page, pageSize, totalPages);
+
+        await _cache.SetAsync(cacheKey, result, ttl, ct);
+
+        return result;
     }
 
     public async Task<EventDetailDto?> GetEventDetailAsync(Guid id, CancellationToken ct = default)
     {
-        return await _db.Events
+        var cacheKey = CacheKeys.EventDetail(id);
+        var ttl = TimeSpan.FromSeconds(_redisOptions.EventDetailTtlSeconds);
+
+        var cached = await _cache.GetAsync<EventDetailDto>(cacheKey, ct);
+        if (cached is not null)
+            return cached;
+
+        var dto = await _db.Events
             .AsNoTracking()
             .Where(e => e.Id == id)
             .Select(e => new EventDetailDto(
@@ -87,6 +119,11 @@ public class EventSearchService
                 e.Status.ToString(),
                 e.CreatedAt))
             .FirstOrDefaultAsync(ct);
+
+        if (dto is not null)
+            await _cache.SetAsync(cacheKey, dto, ttl, ct);
+
+        return dto;
     }
 
     public async Task<EventAdminDetailDto?> GetEventAdminDetailAsync(Guid id, CancellationToken ct = default)

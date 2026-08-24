@@ -54,13 +54,13 @@ Build the Event Booking API as a **Modular Monolith** while using AI heavily for
 
 ## Phase 6 — Redis Caching
 
-- [ ]  Add Redis infrastructure
-- [ ]  Cache event details
-- [ ]  Cache event search results where useful
-- [ ]  Cache seat availability carefully
-- [ ]  Add cache expiration / TTL
-- [ ]  Implement cache invalidation
-- [ ]  Define behavior when Redis is unavailable
+- [x]  Add Redis infrastructure
+- [x]  Cache event details
+- [x]  Cache event search results where useful
+- [x]  Cache seat availability carefully
+- [x]  Add cache expiration / TTL
+- [x]  Implement cache invalidation
+- [x]  Define behavior when Redis is unavailable
 
 ## Phase 7 — Temporary Seat Holds
 

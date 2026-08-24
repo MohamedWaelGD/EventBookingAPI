@@ -12,12 +12,16 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.*" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.*" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="StackExchange.Redis" Version="3.1.31" />
     <PackageReference Include="Testcontainers.MsSql" Version="4.5.0" />
+    <PackageReference Include="Testcontainers.Redis" Version="4.5.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\EventApp.Infrastructure\EventApp.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\BuildingBlocks\EventApp.Contracts\EventApp.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\Identity.Infrastructure\Identity.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Venues\Venues.Infrastructure\Venues.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Events\Events.Infrastructure\Events.Infrastructure.csproj" />

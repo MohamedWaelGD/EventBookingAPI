@@ -4,10 +4,12 @@ using EventApp.Api.Seeding;
 using EventApp.Contracts;
 using EventApp.Contracts.Abstractions;
 using EventApp.Contracts.Configuration;
+using EventApp.Infrastructure.Caching;
 using EventApp.Infrastructure.Observability.Logging;
 using Events.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using StackExchange.Redis;
 using Venues.Infrastructure.Persistence;
 using Identity.Api;
 using Events.Api;
@@ -63,6 +65,22 @@ try
         builder.Configuration.GetSection(RabbitMqOptions.SectionName));
     builder.Services.Configure<JwtOptions>(
         builder.Configuration.GetSection(JwtOptions.SectionName));
+
+    var redisConfig = builder.Configuration.GetSection(RedisOptions.SectionName).Get<RedisOptions>()!;
+    if (!string.IsNullOrWhiteSpace(redisConfig.ConnectionString))
+    {
+        try
+        {
+            builder.Services.AddSingleton<IConnectionMultiplexer>(
+                ConnectionMultiplexer.Connect(redisConfig.ConnectionString));
+        }
+        catch
+        {
+            builder.Services.AddSingleton<IConnectionMultiplexer>(default(IConnectionMultiplexer)!);
+        }
+    }
+
+    builder.Services.AddSingleton<IDistributedCache, RedisCacheService>();
 
     IModule[] modules =
     [

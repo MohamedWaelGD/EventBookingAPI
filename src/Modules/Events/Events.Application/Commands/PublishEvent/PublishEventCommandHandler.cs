@@ -1,6 +1,8 @@
 using EventApp.Contracts.Abstractions;
+using EventApp.Contracts.Caching;
 using EventApp.SharedKernel;
 using Events.Application.Abstractions;
+using Events.Domain.Enums;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -10,6 +12,7 @@ public class PublishEventCommandHandler(
     IEventRepository eventRepository,
     IEventsUnitOfWork unitOfWork,
     IEventInventoryReader inventoryReader,
+    IDistributedCache cache,
     ILogger<PublishEventCommandHandler> logger)
     : IRequestHandler<PublishEventCommand, PublishEventResponse>
 {
@@ -26,6 +29,8 @@ public class PublishEventCommandHandler(
 
         eventEntity.Publish();
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await cache.RemoveAsync(CacheKeys.EventDetail(request.EventId), cancellationToken);
 
         logger.LogInformation("Event {EventId} published", eventEntity.Id);
 

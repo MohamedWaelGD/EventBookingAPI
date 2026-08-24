@@ -1,5 +1,8 @@
+using EventApp.Contracts.Abstractions;
+using EventApp.Contracts.Caching;
 using EventApp.SharedKernel;
 using Events.Application.Abstractions;
+using Events.Domain.Enums;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -8,6 +11,7 @@ namespace Events.Application.Commands.UpdateEvent;
 public class UpdateEventCommandHandler(
     IEventRepository eventRepository,
     IEventsUnitOfWork unitOfWork,
+    IDistributedCache cache,
     ILogger<UpdateEventCommandHandler> logger)
     : IRequestHandler<UpdateEventCommand, UpdateEventResponse>
 {
@@ -20,6 +24,8 @@ public class UpdateEventCommandHandler(
 
         eventEntity.UpdateDetails(request.Name, request.Description, request.StartsAt, request.BookingClosesAt);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await cache.RemoveAsync(CacheKeys.EventDetail(request.EventId), cancellationToken);
 
         logger.LogInformation("Event {EventId} updated", eventEntity.Id);
 

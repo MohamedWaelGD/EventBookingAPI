@@ -4,6 +4,7 @@
     <ProjectReference Include="..\Events.Application\Events.Application.csproj" />
     <ProjectReference Include="..\Events.Domain\Events.Domain.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\EventApp.SharedKernel\EventApp.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\EventApp.Contracts\EventApp.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\EventApp.Infrastructure\EventApp.Infrastructure.csproj" />
   </ItemGroup>
 

@@ -1,4 +1,5 @@
 using EventApp.Contracts.Abstractions;
+using EventApp.Contracts.Caching;
 using EventApp.SharedKernel;
 using Bookings.Application.Abstractions;
 using Bookings.Domain.Entities;
@@ -14,6 +15,7 @@ public class ProvisionInventoryCommandHandler(
     IEventCatalog eventCatalog,
     IVenueCatalog venueCatalog,
     IEventInventoryReader inventoryReader,
+    IDistributedCache cache,
     ILogger<ProvisionInventoryCommandHandler> logger)
     : IRequestHandler<ProvisionInventoryCommand, ProvisionInventoryResponse>
 {
@@ -51,6 +53,8 @@ public class ProvisionInventoryCommandHandler(
 
         eventSeatRepository.AddRange(eventSeats);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await cache.RemoveAsync(CacheKeys.Availability(request.EventId), cancellationToken);
 
         logger.LogInformation(
             "Provisioned {Count} seats for event {EventId}",

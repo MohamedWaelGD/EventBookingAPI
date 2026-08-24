@@ -1,4 +1,5 @@
 using EventApp.Contracts.Abstractions;
+using EventApp.Contracts.Caching;
 using EventApp.SharedKernel;
 using Events.Application.Abstractions;
 using Events.Domain.Enums;
@@ -11,6 +12,7 @@ public class DeleteEventCommandHandler(
     IEventRepository eventRepository,
     IEventsUnitOfWork unitOfWork,
     IEventInventoryReader inventoryReader,
+    IDistributedCache cache,
     ILogger<DeleteEventCommandHandler> logger)
     : IRequestHandler<DeleteEventCommand>
 {
@@ -30,6 +32,9 @@ public class DeleteEventCommandHandler(
 
         eventRepository.Delete(eventEntity);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await cache.RemoveAsync(CacheKeys.EventDetail(request.EventId), cancellationToken);
+        await cache.RemoveAsync(CacheKeys.Availability(request.EventId), cancellationToken);
 
         logger.LogInformation("Event {EventId} deleted", request.EventId);
     }

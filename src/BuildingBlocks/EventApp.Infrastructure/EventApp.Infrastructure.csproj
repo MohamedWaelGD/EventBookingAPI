@@ -22,4 +22,8 @@
     <PackageReference Include="StackExchange.Redis" Version="3.1.31" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\EventApp.Contracts\EventApp.Contracts.csproj" />
+  </ItemGroup>
+
 </Project>
