@@ -15,7 +15,8 @@ public class BookingsDbContextFactory : IDesignTimeDbContextFactory<BookingsDbCo
             ?? throw new InvalidOperationException($"Connection string not found in '{DatabaseOptions.SectionName}:ConnectionString'.");
 
         var optionsBuilder = new DbContextOptionsBuilder<BookingsDbContext>();
-        optionsBuilder.UseSqlServer(connectionString);
+        optionsBuilder.UseSqlServer(connectionString, sqlServerOptions =>
+            sqlServerOptions.MigrationsHistoryTable("__EFMigrationsHistory", "bookings"));
         return new BookingsDbContext(optionsBuilder.Options);
     }
 

@@ -231,38 +231,74 @@ public class OutboxMessageDomainTests
     public void Create_SetsAllProperties()
     {
         var occurredAt = DateTime.UtcNow;
-        var msg = OutboxMessage.Create(Guid.NewGuid(), "BookingCreated", "{}", occurredAt);
+        var messageId = Guid.NewGuid();
+        var correlationId = Guid.NewGuid();
+        var msg = OutboxMessage.Create(
+            Guid.NewGuid(), "BookingCreated", "payment.process", "{}", messageId, correlationId, occurredAt);
 
-        Assert.Equal("BookingCreated", msg.Type);
+        Assert.Equal("BookingCreated", msg.EventType);
+        Assert.Equal("payment.process", msg.RoutingKey);
         Assert.Equal("{}", msg.Payload);
+        Assert.Equal(messageId, msg.MessageId);
+        Assert.Equal(correlationId, msg.CorrelationId);
         Assert.Equal(occurredAt, msg.OccurredAt);
         Assert.Null(msg.ProcessedAt);
-        Assert.Equal(0, msg.RetryCount);
-        Assert.Null(msg.Error);
+        Assert.Equal(0, msg.Attempts);
+        Assert.Null(msg.LastError);
     }
 
     [Fact]
-    public void MarkProcessed_SetsProcessedAt()
+    public void MarkPublished_SetsProcessedAt()
     {
-        var msg = OutboxMessage.Create(Guid.NewGuid(), "Type", "{}", DateTime.UtcNow);
+        var msg = OutboxMessage.Create(
+            Guid.NewGuid(), "Type", "routing.key", "{}", Guid.NewGuid(), null, DateTime.UtcNow);
 
-        msg.MarkProcessed();
+        msg.MarkPublished();
 
         Assert.NotNull(msg.ProcessedAt);
     }
 
     [Fact]
-    public void MarkFailed_IncrementsRetryCountAndSetsError()
+    public void MarkFailed_IncrementsAttemptsAndSetsError()
     {
-        var msg = OutboxMessage.Create(Guid.NewGuid(), "Type", "{}", DateTime.UtcNow);
+        var msg = OutboxMessage.Create(
+            Guid.NewGuid(), "Type", "routing.key", "{}", Guid.NewGuid(), null, DateTime.UtcNow);
 
-        msg.MarkFailed("network timeout");
+        msg.MarkFailed("network timeout", maxAttempts: 3, baseDelay: TimeSpan.FromSeconds(10));
 
-        Assert.Equal("network timeout", msg.Error);
-        Assert.Equal(1, msg.RetryCount);
+        Assert.Equal("network timeout", msg.LastError);
+        Assert.Equal(1, msg.Attempts);
 
-        msg.MarkFailed("still failing");
+        msg.MarkFailed("still failing", maxAttempts: 3, baseDelay: TimeSpan.FromSeconds(10));
 
-        Assert.Equal(2, msg.RetryCount);
+        Assert.Equal(2, msg.Attempts);
+    }
+
+    [Fact]
+    public void ClaimLease_SetsLeaseTokenAndExpiry()
+    {
+        var msg = OutboxMessage.Create(
+            Guid.NewGuid(), "Type", "routing.key", "{}", Guid.NewGuid(), null, DateTime.UtcNow);
+        var leaseToken = Guid.NewGuid();
+        var before = DateTime.UtcNow;
+
+        msg.ClaimLease(leaseToken, TimeSpan.FromMinutes(5));
+
+        Assert.Equal(leaseToken, msg.LeaseToken);
+        Assert.NotNull(msg.LeaseExpiresAt);
+        Assert.True(msg.LeaseExpiresAt >= before.AddMinutes(4.9));
+    }
+
+    [Fact]
+    public void ReleaseLease_ClearsLeaseTokenAndExpiry()
+    {
+        var msg = OutboxMessage.Create(
+            Guid.NewGuid(), "Type", "routing.key", "{}", Guid.NewGuid(), null, DateTime.UtcNow);
+        msg.ClaimLease(Guid.NewGuid(), TimeSpan.FromMinutes(5));
+
+        msg.ReleaseLease();
+
+        Assert.Null(msg.LeaseToken);
+        Assert.Null(msg.LeaseExpiresAt);
     }
 }

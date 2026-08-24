@@ -83,13 +83,13 @@ Build the Event Booking API as a **Modular Monolith** while using AI heavily for
 
 ## Phase 9 — Reliable Messaging
 
-- [ ]  Implement retry policies
-- [ ]  Add Dead Letter Queues
-- [ ]  Implement idempotent consumers
-- [ ]  Add Inbox / processed-message tracking
-- [ ]  Implement the Outbox Pattern
-- [ ]  Publish Outbox messages using a background worker
-- [ ]  Test duplicate and failed message scenarios
+- [x]  Implement retry policies
+- [x]  Add Dead Letter Queues
+- [x]  Implement idempotent consumers
+- [x]  Add Inbox / processed-message tracking
+- [x]  Implement the Outbox Pattern
+- [x]  Publish Outbox messages using a background worker
+- [x]  Test duplicate and failed message scenarios
 
 ## Phase 10 — Payments
 

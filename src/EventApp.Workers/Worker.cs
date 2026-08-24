@@ -1,7 +1,11 @@
+using System.Text.Json;
 using EventApp.Contracts.Abstractions;
 using EventApp.Contracts.Caching;
 using EventApp.Contracts.Configuration;
+using EventApp.Contracts.Messaging;
+using EventApp.Contracts.Modules.Bookings;
 using Bookings.Application.Abstractions;
+using Bookings.Domain.Entities;
 using Bookings.Domain.Enums;
 using Microsoft.Extensions.Options;
 
@@ -42,6 +46,7 @@ public class ExpirationWorker(
         var bookingsRepository = scope.ServiceProvider.GetRequiredService<IBookingsRepository>();
         var eventSeatRepository = scope.ServiceProvider.GetRequiredService<IBookingEventSeatRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IBookingsUnitOfWork>();
+        var outboxRepository = scope.ServiceProvider.GetRequiredService<IOutboxMessageRepository>();
         var seatHoldStore = scope.ServiceProvider.GetRequiredService<ISeatHoldStore>();
         var cache = scope.ServiceProvider.GetRequiredService<IDistributedCache>();
 
@@ -75,6 +80,25 @@ public class ExpirationWorker(
             var holdSeatIds = booking.Items.Select(i => i.EventSeatId).ToList();
             await seatHoldStore.ReleaseAllHoldAsync(
                 booking.EventId, holdSeatIds, booking.Id, ct);
+
+            var bookingExpiredEvent = new BookingExpiredIntegrationEvent
+            {
+                BookingId = booking.Id,
+                EventId = booking.EventId,
+                OccurredOn = DateTime.UtcNow,
+                CorrelationId = null
+            };
+
+            var outboxMessage = OutboxMessage.Create(
+                id: Guid.NewGuid(),
+                eventType: typeof(BookingExpiredIntegrationEvent).FullName!,
+                routingKey: QueueNames.BookingExpired,
+                payload: JsonSerializer.Serialize(bookingExpiredEvent),
+                messageId: bookingExpiredEvent.MessageId,
+                correlationId: bookingExpiredEvent.CorrelationId,
+                occurredAt: DateTime.UtcNow);
+
+            outboxRepository.Add(outboxMessage);
 
             affectedEvents.Add(booking.EventId);
 

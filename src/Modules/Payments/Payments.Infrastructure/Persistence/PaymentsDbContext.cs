@@ -7,6 +7,8 @@ namespace Payments.Infrastructure.Persistence;
 public class PaymentsDbContext : DbContext
 {
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public PaymentsDbContext(DbContextOptions<PaymentsDbContext> options) : base(options) { }
 

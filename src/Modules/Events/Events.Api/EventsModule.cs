@@ -23,7 +23,8 @@ public class EventsModule : IModule
         {
             var config = sp.GetRequiredService<IConfiguration>();
             var dbOptions = config.GetSection(DatabaseOptions.SectionName).Get<DatabaseOptions>()!;
-            options.UseSqlServer(dbOptions.ConnectionString);
+            options.UseSqlServer(dbOptions.ConnectionString, sqlServerOptions =>
+                sqlServerOptions.MigrationsHistoryTable("__EFMigrationsHistory", "events"));
         });
 
         services.AddScoped<IEventRepository, EventRepository>();

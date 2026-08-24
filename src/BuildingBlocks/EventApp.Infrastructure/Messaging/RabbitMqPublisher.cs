@@ -45,7 +45,7 @@ public sealed class RabbitMqPublisher : IMessagePublisher, IDisposable
         await channel.BasicPublishAsync(
             exchange: RabbitMqTopology.ExchangeName,
             routingKey: routingKey,
-            mandatory: false,
+            mandatory: true,
             basicProperties: properties,
             body: body,
             ct);
@@ -55,6 +55,76 @@ public sealed class RabbitMqPublisher : IMessagePublisher, IDisposable
             typeof(T).Name,
             routingKey,
             message.MessageId);
+    }
+
+    public async Task PublishDirectAsync(
+        string routingKey,
+        string payload,
+        string? messageId = null,
+        string? messageType = null,
+        Dictionary<string, object?>? headers = null,
+        CancellationToken ct = default)
+    {
+        var channel = await GetChannelAsync(ct);
+        var body = Encoding.UTF8.GetBytes(payload);
+
+        var properties = new BasicProperties
+        {
+            Persistent = true,
+            ContentType = "application/json",
+            MessageId = messageId,
+            Type = messageType,
+            Headers = headers ?? new Dictionary<string, object?>()
+        };
+
+        await channel.BasicPublishAsync(
+            exchange: RabbitMqTopology.ExchangeName,
+            routingKey: routingKey,
+            mandatory: true,
+            basicProperties: properties,
+            body: body,
+            ct);
+
+        _logger.LogDebug(
+            "Published direct message to {RoutingKey} with MessageId {MessageId}",
+            routingKey,
+            messageId);
+    }
+
+    public async Task PublishToRetryAsync(
+        string targetQueue,
+        string payload,
+        int nextAttempt,
+        string? messageId = null,
+        string? messageType = null,
+        Dictionary<string, object?>? headers = null,
+        CancellationToken ct = default)
+    {
+        var retryQueue = QueueNames.RetryQueue(targetQueue, nextAttempt);
+        var channel = await GetChannelAsync(ct);
+        var body = Encoding.UTF8.GetBytes(payload);
+
+        var properties = new BasicProperties
+        {
+            Persistent = true,
+            ContentType = "application/json",
+            MessageId = messageId,
+            Type = messageType,
+            Headers = headers ?? new Dictionary<string, object?>()
+        };
+
+        await channel.BasicPublishAsync(
+            exchange: RabbitMqTopology.ExchangeName,
+            routingKey: retryQueue,
+            mandatory: true,
+            basicProperties: properties,
+            body: body,
+            ct);
+
+        _logger.LogDebug(
+            "Published message to retry queue {RetryQueue} (attempt {Attempt})",
+            retryQueue,
+            nextAttempt);
     }
 
     private async Task<IChannel> GetChannelAsync(CancellationToken ct)

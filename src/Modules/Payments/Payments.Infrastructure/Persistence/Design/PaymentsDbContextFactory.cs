@@ -15,7 +15,8 @@ public class PaymentsDbContextFactory : IDesignTimeDbContextFactory<PaymentsDbCo
             ?? throw new InvalidOperationException($"Connection string not found in '{DatabaseOptions.SectionName}:ConnectionString'.");
 
         var optionsBuilder = new DbContextOptionsBuilder<PaymentsDbContext>();
-        optionsBuilder.UseSqlServer(connectionString);
+        optionsBuilder.UseSqlServer(connectionString, sqlServerOptions =>
+            sqlServerOptions.MigrationsHistoryTable("__EFMigrationsHistory", "payments"));
         return new PaymentsDbContext(optionsBuilder.Options);
     }
 

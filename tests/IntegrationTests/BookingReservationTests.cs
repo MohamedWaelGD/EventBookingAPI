@@ -127,7 +127,10 @@ public class BookingReservationTests
         var outboxMessage = OutboxMessage.Create(
             Guid.NewGuid(),
             "BookingCreatedIntegrationEvent",
+            "payment.process",
             "{}",
+            Guid.NewGuid(),
+            null,
             DateTime.UtcNow);
 
         db.OutboxMessages.Add(outboxMessage);

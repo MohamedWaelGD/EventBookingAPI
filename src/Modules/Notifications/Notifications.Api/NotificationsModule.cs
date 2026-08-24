@@ -16,7 +16,8 @@ public class NotificationsModule : IModule
         {
             var config = sp.GetRequiredService<IConfiguration>();
             var dbOptions = config.GetSection(DatabaseOptions.SectionName).Get<DatabaseOptions>()!;
-            options.UseSqlServer(dbOptions.ConnectionString);
+            options.UseSqlServer(dbOptions.ConnectionString, sqlServerOptions =>
+                sqlServerOptions.MigrationsHistoryTable("__EFMigrationsHistory", "notifications"));
         });
     }
 

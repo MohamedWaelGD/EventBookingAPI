@@ -19,7 +19,7 @@ public class CreateBookingCommandHandler(
     IBookingsRepository bookingsRepository,
     IBookingsUnitOfWork unitOfWork,
     IEventCatalog eventCatalog,
-    IMessagePublisher messagePublisher,
+    IOutboxMessageRepository outboxRepository,
     IOptions<BookingOptions> bookingOptions,
     IOptions<RedisOptions> redisOptions,
     IDistributedCache cache,
@@ -124,8 +124,6 @@ public class CreateBookingCommandHandler(
 
             bookingsRepository.Add(booking);
 
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-
             var bookingEvent = new BookingCreatedIntegrationEvent
             {
                 EventId = request.EventId,
@@ -137,17 +135,18 @@ public class CreateBookingCommandHandler(
                 CorrelationId = TryGetCorrelationId()
             };
 
-            try
-            {
-                await messagePublisher.PublishAsync(bookingEvent, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(
-                    ex,
-                    "Failed to publish BookingCreated for {BookingId}. Booking was persisted.",
-                    booking.Id);
-            }
+            var outboxMessage = OutboxMessage.Create(
+                id: Guid.NewGuid(),
+                eventType: typeof(BookingCreatedIntegrationEvent).FullName!,
+                routingKey: QueueNames.PaymentProcess,
+                payload: System.Text.Json.JsonSerializer.Serialize(bookingEvent),
+                messageId: bookingEvent.MessageId,
+                correlationId: bookingEvent.CorrelationId,
+                occurredAt: DateTime.UtcNow);
+
+            outboxRepository.Add(outboxMessage);
+
+            await unitOfWork.SaveChangesAsync(cancellationToken);
 
             await cache.RemoveAsync(CacheKeys.Availability(request.EventId), cancellationToken);
 

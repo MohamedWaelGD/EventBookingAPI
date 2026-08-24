@@ -84,7 +84,8 @@ public class PaymentSimulationTests : IAsyncLifetime
         return new ProcessBookingCreatedCommandHandler(
             new InMemoryPaymentsRepository(),
             new InMemoryPaymentsUnitOfWork(),
-            publisher,
+            new InMemoryOutboxMessageRepository(),
+            new InMemoryInboxMessageRepository(),
             loggerFactory.CreateLogger<ProcessBookingCreatedCommandHandler>());
     }
 
@@ -115,5 +116,38 @@ public class PaymentSimulationTests : IAsyncLifetime
         {
             return Task.FromResult(1);
         }
+    }
+
+    private class InMemoryOutboxMessageRepository : IOutboxMessageRepository
+    {
+        private readonly List<OutboxMessage> _messages = [];
+
+        public void Add(OutboxMessage message) => _messages.Add(message);
+
+        public Task<List<OutboxMessage>> GetPendingBatchAsync(int batchSize, CancellationToken ct = default)
+        {
+            return Task.FromResult(_messages
+                .Where(m => m.ProcessedAt == null && m.NextAttemptAt <= DateTime.UtcNow)
+                .OrderBy(m => m.NextAttemptAt)
+                .Take(batchSize)
+                .ToList());
+        }
+
+        public Task<List<OutboxMessage>> GetLeaseExpiredBatchAsync(TimeSpan leaseDuration, int batchSize, CancellationToken ct = default)
+        {
+            return Task.FromResult(new List<OutboxMessage>());
+        }
+    }
+
+    private class InMemoryInboxMessageRepository : IInboxMessageRepository
+    {
+        private readonly List<InboxMessage> _messages = [];
+
+        public Task<InboxMessage?> GetByConsumerAndMessageIdAsync(string consumerName, Guid messageId, CancellationToken ct = default)
+        {
+            return Task.FromResult(_messages.FirstOrDefault(m => m.ConsumerName == consumerName && m.MessageId == messageId));
+        }
+
+        public void Add(InboxMessage message) => _messages.Add(message);
     }
 }

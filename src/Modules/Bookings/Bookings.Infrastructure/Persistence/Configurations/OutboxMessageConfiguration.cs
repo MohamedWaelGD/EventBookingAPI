@@ -12,16 +12,29 @@ public class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage
 
         builder.HasKey(m => m.Id);
 
-        builder.Property(m => m.Type)
+        builder.Property(m => m.EventType)
+            .IsRequired()
+            .HasMaxLength(256);
+
+        builder.Property(m => m.RoutingKey)
             .IsRequired()
             .HasMaxLength(256);
 
         builder.Property(m => m.Payload)
             .IsRequired();
 
-        builder.Property(m => m.Error)
-            .HasMaxLength(2000);
+        builder.Property(m => m.MessageId)
+            .IsRequired();
+
+        builder.Property(m => m.LastError)
+            .HasMaxLength(4000);
 
         builder.HasIndex(m => m.ProcessedAt);
+        builder.HasIndex(m => new { m.ProcessedAt, m.NextAttemptAt })
+            .HasFilter("[ProcessedAt] IS NULL");
+        builder.HasIndex(m => m.MessageId)
+            .IsUnique();
+        builder.HasIndex(m => new { m.LeaseToken, m.LeaseExpiresAt })
+            .HasFilter("[LeaseToken] IS NOT NULL");
     }
 }

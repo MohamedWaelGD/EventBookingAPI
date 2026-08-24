@@ -15,7 +15,8 @@ public class NotificationsDbContextFactory : IDesignTimeDbContextFactory<Notific
             ?? throw new InvalidOperationException($"Connection string not found in '{DatabaseOptions.SectionName}:ConnectionString'.");
 
         var optionsBuilder = new DbContextOptionsBuilder<NotificationsDbContext>();
-        optionsBuilder.UseSqlServer(connectionString);
+        optionsBuilder.UseSqlServer(connectionString, sqlServerOptions =>
+            sqlServerOptions.MigrationsHistoryTable("__EFMigrationsHistory", "notifications"));
         return new NotificationsDbContext(optionsBuilder.Options);
     }
 

@@ -248,8 +248,8 @@ payments.Payments
 
 notifications.Notifications
 
-messaging.OutboxMessages
-messaging.InboxMessages
+messaging.OutboxMessages (per module: bookings, payments)
+messaging.InboxMessages (per module: payments, notifications)
 ```
 
 Each module should preferably own its own `DbContext`.
@@ -313,34 +313,54 @@ RabbitMQ is the integration layer for asynchronous communication.
 ```
 Modules
    ↓
-OutboxMessages
+OutboxMessages (same EF transaction as business state)
    ↓
-Outbox Publisher Worker
+Outbox Publisher Worker (lease-based polling)
    ↓
-RabbitMQ
+RabbitMQ (direct exchange: eventapp)
    ↓
-Consumers
+Processing Queues (booking.created, payment.process, notification.send, ...)
    ↓
-Inbox / Idempotency
+Consumers (manual ack, prefetch, idempotent)
+   ↓
+Inbox / Processed-Message Tracking
 ```
 
-Recommended queues:
+### Queue Topology
+
+Each processing queue has associated retry queues and a dead-letter queue:
 
 ```
-booking.created
-booking.expired
-payment.process
-payment.completed
-payment.failed
-notification.send
+booking.created          ← Bookings module publishes here
+booking.created.retry.1  ← TTL 10s, dead-letters back to booking.created
+booking.created.retry.2  ← TTL 60s
+booking.created.retry.3  ← TTL 5m
+booking.created.dlq      ← Final dead-letter queue for operator investigation
+
+payment.process          ← PaymentsConsumer listens here (receives BookingCreated)
+payment.process.retry.1
+payment.process.retry.2
+payment.process.retry.3
+payment.process.dlq
+
+notification.send        ← NotificationsConsumer listens here (receives PaymentCompleted)
+notification.send.retry.1
+notification.send.retry.2
+notification.send.retry.3
+notification.send.dlq
+
+payment.completed        ← (reserved for future PaymentCompleted outbox)
+payment.failed           ← (reserved for future PaymentFailed outbox)
+booking.expired          ← Bookings module publishes BookingExpired here
 ```
 
-Also configure:
+### Consumer Behavior
 
-- Retry policies
-- Dead-letter queues
-- Idempotent consumers
-- Message IDs / correlation IDs
+- **Manual acknowledgment**: consumers only ack after successful processing
+- **Prefetch**: QoS set to 5 to bound in-flight work
+- **Retry with backoff**: failed messages go to TTL retry queues (10s, 60s, 5m)
+- **Dead-letter queues**: messages exceeding retry limit land in DLQ for investigation
+- **Idempotent processing**: inbox tables prevent duplicate side effects from redelivered messages
 
 ## Outbox Pattern
 
@@ -363,11 +383,10 @@ This prevents the situation where the booking is saved but publishing `BookingCr
 
 `EventApp.Workers` will host recurring/background processing such as:
 
-- Outbox publishing
-- Payment processing consumers
-- Reservation expiration
-- Notification consumers
-- Retry handling
+- Outbox publishing (OutboxPublisherWorker - polls pending messages, publishes to RabbitMQ, handles lease recovery)
+- Payment processing consumers (PaymentsConsumer - processes BookingCreated events)
+- Reservation expiration (ExpirationWorker - expires stale pending bookings)
+- Notification consumers (NotificationsConsumer - processes PaymentCompleted events)
 
 Workers can reference module application/infrastructure projects while respecting module boundaries.
 

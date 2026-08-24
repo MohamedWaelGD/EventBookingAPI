@@ -7,6 +7,7 @@ namespace Notifications.Infrastructure.Persistence;
 public class NotificationsDbContext : DbContext
 {
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public NotificationsDbContext(DbContextOptions<NotificationsDbContext> options) : base(options) { }
 

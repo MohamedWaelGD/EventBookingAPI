@@ -14,7 +14,8 @@ public class IdentityDbContextFactory : IDesignTimeDbContextFactory<IdentityDbCo
             ?? throw new InvalidOperationException($"Connection string not found in '{DatabaseOptions.SectionName}:ConnectionString'.");
 
         var optionsBuilder = new DbContextOptionsBuilder<IdentityDbContext>();
-        optionsBuilder.UseSqlServer(connectionString);
+        optionsBuilder.UseSqlServer(connectionString, sqlServerOptions =>
+            sqlServerOptions.MigrationsHistoryTable("__EFMigrationsHistory", "identity"));
         return new IdentityDbContext(optionsBuilder.Options);
     }
 

@@ -14,7 +14,8 @@ public class VenuesDbContextFactory : IDesignTimeDbContextFactory<VenuesDbContex
             ?? throw new InvalidOperationException($"Connection string not found in '{DatabaseOptions.SectionName}:ConnectionString'.");
 
         var optionsBuilder = new DbContextOptionsBuilder<VenuesDbContext>();
-        optionsBuilder.UseSqlServer(connectionString);
+        optionsBuilder.UseSqlServer(connectionString, sqlServerOptions =>
+            sqlServerOptions.MigrationsHistoryTable("__EFMigrationsHistory", "venues"));
         return new VenuesDbContext(optionsBuilder.Options);
     }
 

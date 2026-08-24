@@ -8,4 +8,7 @@ public static class QueueNames
     public const string PaymentCompleted = "payment.completed";
     public const string PaymentFailed = "payment.failed";
     public const string NotificationSend = "notification.send";
+
+    public static string RetryQueue(string queue, int attempt) => $"{queue}.retry.{attempt}";
+    public static string Dlq(string queue) => $"{queue}.dlq";
 }

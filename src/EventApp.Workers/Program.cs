@@ -60,7 +60,8 @@ try
             var dbOptions = context.Configuration
                 .GetSection(DatabaseOptions.SectionName)
                 .Get<DatabaseOptions>()!;
-            options.UseSqlServer(dbOptions.ConnectionString);
+            options.UseSqlServer(dbOptions.ConnectionString, sqlServerOptions =>
+                sqlServerOptions.MigrationsHistoryTable("__EFMigrationsHistory", "bookings"));
         });
 
         services.AddDbContext<PaymentsDbContext>((_, options) =>
@@ -68,7 +69,8 @@ try
             var dbOptions = context.Configuration
                 .GetSection(DatabaseOptions.SectionName)
                 .Get<DatabaseOptions>()!;
-            options.UseSqlServer(dbOptions.ConnectionString);
+            options.UseSqlServer(dbOptions.ConnectionString, sqlServerOptions =>
+                sqlServerOptions.MigrationsHistoryTable("__EFMigrationsHistory", "payments"));
         });
 
         services.AddDbContext<NotificationsDbContext>((_, options) =>
@@ -76,18 +78,23 @@ try
             var dbOptions = context.Configuration
                 .GetSection(DatabaseOptions.SectionName)
                 .Get<DatabaseOptions>()!;
-            options.UseSqlServer(dbOptions.ConnectionString);
+            options.UseSqlServer(dbOptions.ConnectionString, sqlServerOptions =>
+                sqlServerOptions.MigrationsHistoryTable("__EFMigrationsHistory", "notifications"));
         });
 
         services.AddScoped<IBookingEventSeatRepository, BookingEventSeatRepository>();
         services.AddScoped<IBookingsRepository, BookingsRepository>();
         services.AddScoped<IBookingsUnitOfWork, BookingsUnitOfWork>();
+        services.AddScoped<Bookings.Application.Abstractions.IOutboxMessageRepository, Bookings.Infrastructure.Persistence.Repositories.OutboxMessageRepository>();
 
         services.AddScoped<IPaymentsRepository, PaymentsRepository>();
         services.AddScoped<IPaymentsUnitOfWork, PaymentsUnitOfWork>();
+        services.AddScoped<Payments.Application.Abstractions.IOutboxMessageRepository, Payments.Infrastructure.Persistence.Repositories.OutboxMessageRepository>();
+        services.AddScoped<Payments.Application.Abstractions.IInboxMessageRepository, Payments.Infrastructure.Persistence.Repositories.InboxMessageRepository>();
 
         services.AddScoped<INotificationsRepository, NotificationsRepository>();
         services.AddScoped<INotificationsUnitOfWork, NotificationsUnitOfWork>();
+        services.AddScoped<Notifications.Application.Abstractions.IInboxMessageRepository, Notifications.Infrastructure.Persistence.Repositories.InboxMessageRepository>();
 
         services.AddSingleton<IDateTimeClock, UtcDateTimeClock>();
 
@@ -128,6 +135,7 @@ try
         services.AddHostedService<ExpirationWorker>();
         services.AddHostedService<PaymentsConsumer>();
         services.AddHostedService<NotificationsConsumer>();
+        services.AddHostedService<OutboxPublisherWorker>();
     });
 
     var host = builder.Build();
