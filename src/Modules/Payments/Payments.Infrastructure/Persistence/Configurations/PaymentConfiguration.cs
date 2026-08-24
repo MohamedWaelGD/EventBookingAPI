@@ -31,6 +31,9 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.HasIndex(p => p.IdempotencyKey)
             .IsUnique();
 
+        builder.Property(p => p.FailureReason)
+            .HasMaxLength(500);
+
         builder.Property(p => p.CreatedAt)
             .IsRequired();
 

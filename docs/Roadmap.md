@@ -93,13 +93,15 @@ Build the Event Booking API as a **Modular Monolith** while using AI heavily for
 
 ## Phase 10 — Payments
 
-- [ ]  Implement payment records and statuses
-- [ ]  Add mock payment provider
-- [ ]  Handle payment success
-- [ ]  Handle payment failure
-- [ ]  Confirm bookings after successful payment
-- [ ]  Release seats after failed or expired payment
-- [ ]  Protect payment processing from duplicate requests
+- [x]  Implement payment records and statuses
+- [x]  Add mock payment provider
+- [x]  Handle payment success
+- [x]  Handle payment failure
+- [x]  Confirm bookings after successful payment
+- [x]  Retain seats after failed payment until reservation expiry
+- [x]  Protect payment processing from duplicate requests
+- [x]  Atomically claim booking for payment processing
+- [x]  Route payment failure notifications
 
 ## Phase 11 — Notifications
 

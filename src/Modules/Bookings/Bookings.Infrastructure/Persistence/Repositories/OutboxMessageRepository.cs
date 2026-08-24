@@ -34,6 +34,19 @@ public class OutboxMessageRepository : IOutboxMessageRepository
             .ToListAsync(ct);
     }
 
+    public async Task<int> ClaimBatchForPublishingAsync(
+        IReadOnlyList<Guid> messageIds, Guid leaseToken, TimeSpan leaseDuration, CancellationToken ct = default)
+    {
+        var leaseExpiresAt = DateTime.UtcNow.Add(leaseDuration);
+        return await _db.OutboxMessages
+            .Where(m => messageIds.Contains(m.Id)
+                && m.ProcessedAt == null
+                && (m.LeaseToken == null || m.LeaseExpiresAt < DateTime.UtcNow))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.LeaseToken, leaseToken)
+                .SetProperty(m => m.LeaseExpiresAt, leaseExpiresAt), ct);
+    }
+
     public async Task<int> GetPendingCountAsync(CancellationToken ct = default)
     {
         return await _db.OutboxMessages.CountAsync(m => m.ProcessedAt == null, ct);

@@ -15,6 +15,7 @@ public static class RabbitMqTopology
         QueueNames.BookingExpired,
         QueueNames.PaymentProcess,
         QueueNames.PaymentCompleted,
+        QueueNames.PaymentResult,
         QueueNames.PaymentFailed,
         QueueNames.NotificationSend
     ];

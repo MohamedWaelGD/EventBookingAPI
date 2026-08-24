@@ -2,7 +2,7 @@ using EventApp.SharedKernel;
 
 namespace Bookings.Domain.Entities;
 
-public class OutboxMessage : Entity<Guid>
+public class OutboxMessage : Entity<Guid>, IOutboxMessage
 {
     public string EventType { get; private set; } = string.Empty;
     public string Payload { get; private set; } = string.Empty;

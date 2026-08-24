@@ -47,6 +47,30 @@ public class Booking : AggregateRoot
 
     public void SetReservedUntil(DateTimeOffset? reservedUntil) => ReservedUntil = reservedUntil;
 
+    public void ClaimPaymentProcessing()
+    {
+        if (Status != BookingStatus.Pending)
+            throw new ConflictException($"Booking {Id} cannot claim payment processing from status {Status}.");
+        if (!ReservedUntil.HasValue || ReservedUntil.Value <= DateTimeOffset.UtcNow)
+            throw new ConflictException($"Booking {Id} reservation has expired.");
+        SetStatus(BookingStatus.PaymentProcessing);
+    }
+
+    public void ConfirmFromPayment()
+    {
+        if (Status != BookingStatus.PaymentProcessing)
+            throw new ConflictException($"Booking {Id} cannot confirm from status {Status}.");
+        SetStatus(BookingStatus.Confirmed);
+        SetReservedUntil(null);
+    }
+
+    public void ReleasePaymentProcessing()
+    {
+        if (Status != BookingStatus.PaymentProcessing)
+            return;
+        SetStatus(BookingStatus.Pending);
+    }
+
     public void CancelPending(DateTimeOffset utcNow)
     {
         if (Status == BookingStatus.Pending && ReservedUntil.HasValue && ReservedUntil.Value > utcNow)

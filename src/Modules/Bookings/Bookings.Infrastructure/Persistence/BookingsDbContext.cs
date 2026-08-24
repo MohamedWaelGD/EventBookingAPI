@@ -9,6 +9,7 @@ public class BookingsDbContext : DbContext
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<BookingItem> BookingItems => Set<BookingItem>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public BookingsDbContext(DbContextOptions<BookingsDbContext> options) : base(options) { }
 

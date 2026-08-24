@@ -9,5 +9,6 @@ public sealed record PaymentCompletedIntegrationEvent : IntegrationEvents.IInteg
     public Guid UserId { get; init; }
     public Guid PaymentId { get; init; }
     public decimal Amount { get; init; }
+    public string ProviderReference { get; init; } = string.Empty;
     public DateTime OccurredOn { get; init; } = DateTime.UtcNow;
 }

@@ -5,6 +5,7 @@ using Bookings.Infrastructure.Persistence;
 using Bookings.Infrastructure.Persistence.Queries;
 using Bookings.Infrastructure.Persistence.Repositories;
 using EventApp.Contracts;
+using EventApp.Contracts.Abstractions;
 using EventApp.Contracts.Configuration;
 using EventApp.SharedKernel;
 using FluentValidation;
@@ -35,7 +36,11 @@ public class BookingsModule : IModule
         services.AddScoped<IBookingEventSeatRepository, BookingEventSeatRepository>();
         services.AddScoped<IBookingsRepository, BookingsRepository>();
         services.AddScoped<IBookingsUnitOfWork, BookingsUnitOfWork>();
+        services.AddScoped<IOutboxMessageRepository, OutboxMessageRepository>();
+        services.AddScoped<IInboxMessageRepository, InboxMessageRepository>();
         services.AddScoped<BookingQueryService>();
+        services.AddScoped<IBookingPaymentReader, BookingPaymentReader>();
+        services.AddScoped<IBookingPaymentClaimer, BookingPaymentClaimer>();
 
         services.AddSingleton<IDateTimeClock, UtcDateTimeClock>();
 

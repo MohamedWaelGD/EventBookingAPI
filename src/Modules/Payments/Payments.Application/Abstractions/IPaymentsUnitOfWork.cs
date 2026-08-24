@@ -1,6 +1,7 @@
+using EventApp.SharedKernel;
+
 namespace Payments.Application.Abstractions;
 
-public interface IPaymentsUnitOfWork
+public interface IPaymentsUnitOfWork : IUnitOfWork
 {
-    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -6,6 +6,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Application;
 using Notifications.Application.Commands.ProcessPaymentCompleted;
+using Notifications.Application.Commands.ProcessPaymentFailed;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
@@ -82,33 +83,66 @@ public sealed class NotificationsConsumer : BackgroundService
             try
             {
                 var json = System.Text.Encoding.UTF8.GetString(ea.Body.Span);
-                var paymentEvent = JsonSerializer.Deserialize<PaymentCompletedIntegrationEvent>(json);
+                var eventType = ea.BasicProperties.Headers?.TryGetValue("EventType", out var typeObj) == true
+                    ? typeObj is byte[] typeBytes
+                        ? System.Text.Encoding.UTF8.GetString(typeBytes)
+                        : typeObj?.ToString()
+                    : null;
 
-                if (paymentEvent is null)
+                var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+                if (eventType?.Contains("PaymentCompleted") == true)
                 {
-                    logger.LogWarning("Failed to deserialize PaymentCompletedIntegrationEvent, sending to DLQ");
-                    await SendToDlqAsync(ea, "Deserialization failed");
+                    var paymentCompleted = JsonSerializer.Deserialize<PaymentCompletedIntegrationEvent>(json);
+                    if (paymentCompleted is null)
+                    {
+                        logger.LogWarning("Failed to deserialize PaymentCompletedIntegrationEvent, sending to DLQ");
+                        await SendToDlqAsync(ea, "Deserialization failed");
+                        return;
+                    }
+
+                    logger.LogInformation(
+                        "Received PaymentCompleted for booking {BookingId} (MessageId {MessageId}, attempt {Attempt})",
+                        paymentCompleted.BookingId,
+                        paymentCompleted.MessageId,
+                        retryAttempt);
+
+                    await sender.Send(new ProcessPaymentCompletedCommand(paymentCompleted), ct);
+                }
+                else if (eventType?.Contains("PaymentFailed") == true)
+                {
+                    var paymentFailed = JsonSerializer.Deserialize<PaymentFailedIntegrationEvent>(json);
+                    if (paymentFailed is null)
+                    {
+                        logger.LogWarning("Failed to deserialize PaymentFailedIntegrationEvent, sending to DLQ");
+                        await SendToDlqAsync(ea, "Deserialization failed");
+                        return;
+                    }
+
+                    logger.LogInformation(
+                        "Received PaymentFailed for booking {BookingId} (MessageId {MessageId}, attempt {Attempt})",
+                        paymentFailed.BookingId,
+                        paymentFailed.MessageId,
+                        retryAttempt);
+
+                    await sender.Send(new ProcessPaymentFailedCommand(paymentFailed), ct);
+                }
+                else
+                {
+                    logger.LogWarning(
+                        "Unknown or missing EventType header '{EventType}', sending to DLQ",
+                        eventType);
+                    await SendToDlqAsync(ea, $"Unknown EventType: {eventType}");
                     return;
                 }
 
-                logger.LogInformation(
-                    "Received PaymentCompleted for booking {BookingId} (MessageId {MessageId}, attempt {Attempt})",
-                    paymentEvent.BookingId,
-                    paymentEvent.MessageId,
-                    retryAttempt);
-
-                var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-                await sender.Send(new ProcessPaymentCompletedCommand(paymentEvent), ct);
-
                 await _channel.BasicAckAsync(ea.DeliveryTag, multiple: false, cancellationToken: ct);
 
-                logger.LogInformation(
-                    "Successfully processed PaymentCompleted for booking {BookingId}",
-                    paymentEvent.BookingId);
+                logger.LogInformation("Successfully processed notification event from queue {Queue}", QueueName);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Error processing PaymentCompleted message (attempt {Attempt})", retryAttempt);
+                logger.LogError(ex, "Error processing notification message (attempt {Attempt})", retryAttempt);
 
                 if (retryAttempt >= MaxRetryAttempts)
                 {

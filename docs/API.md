@@ -400,3 +400,40 @@ booking is expired instead of cancelled. Only the booking owner may cancel.
 - 401 Unauthorized: Missing or invalid token
 - 404 Not Found: Booking not found or not owned by the user
 - 409 Conflict: Booking cannot be cancelled from its current status
+
+## Payments
+
+### Create Payment
+
+**Method**: POST
+**Path**: /api/payments
+
+**Description**: Processes a payment attempt for a pending booking. The request
+must include a client-generated idempotency key (either `IdempotencyKey` in
+the request body or `Idempotency-Key` header) and a deterministic mock
+`Outcome` (`Succeed` or `Fail`). The booking must be owned by the
+authenticated user, currently in `Pending` status, and within its reservation
+window.
+
+The server atomically claims the booking for payment processing before
+invoking the mock provider. This prevents duplicate successful payments from
+concurrent requests using different idempotency keys for the same booking.
+
+Replaying the same idempotency key returns the original result without
+calling the payment provider again, and the replay is verified against the
+authenticated user's ownership. A failed payment attempt does not release
+seats; the user can retry with a new idempotency key until the reservation
+expires. A successful payment confirms the booking and marks reserved seats
+as `Booked`.
+
+The server always uses the stored booking total; the client cannot supply an
+arbitrary amount. The mock provider is non-sensitive and must not be used for
+real payment data.
+
+**Results**:
+- 201 Created: New payment attempt processed, returns payment result
+- 200 OK: Idempotent replay, returns the original payment result
+- 400 Bad Request: Validation failed (missing fields, invalid outcome, missing idempotency key)
+- 401 Unauthorized: Missing or invalid token
+- 404 Not Found: Booking not found or not owned by the user
+- 409 Conflict: Booking is not payable (already confirmed, cancelled, expired, in payment processing, or reservation elapsed)

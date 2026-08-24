@@ -1,31 +1,30 @@
 using System.Text.Json;
-using Bookings.Application;
 using EventApp.Contracts.Messaging;
-using EventApp.Contracts.Modules.Bookings;
+using EventApp.Contracts.Modules.Payments;
 using EventApp.Infrastructure.Messaging;
+using Bookings.Application.Commands.ProcessPaymentCompleted;
 using MediatR;
 using Microsoft.Extensions.Logging;
-using Payments.Application.Commands.ProcessBookingCreated;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
 namespace EventApp.Workers.Consumers;
 
-public sealed class PaymentsConsumer : BackgroundService
+public sealed class BookingsPaymentResultConsumer : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly RabbitMqConnectionFactory _connectionFactory;
-    private readonly ILogger<PaymentsConsumer> _logger;
+    private readonly ILogger<BookingsPaymentResultConsumer> _logger;
     private IChannel? _channel;
 
-    private const string QueueName = QueueNames.PaymentProcess;
+    private const string QueueName = QueueNames.PaymentResult;
     private const ushort PrefetchCount = 5;
     private const int MaxRetryAttempts = 3;
 
-    public PaymentsConsumer(
+    public BookingsPaymentResultConsumer(
         IServiceScopeFactory scopeFactory,
         RabbitMqConnectionFactory connectionFactory,
-        ILogger<PaymentsConsumer> logger)
+        ILogger<BookingsPaymentResultConsumer> logger)
     {
         _scopeFactory = scopeFactory;
         _connectionFactory = connectionFactory;
@@ -48,7 +47,7 @@ public sealed class PaymentsConsumer : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "PaymentsConsumer error. Retrying in 5s...");
+                _logger.LogError(ex, "BookingsPaymentResultConsumer error. Retrying in 5s...");
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }
@@ -70,45 +69,45 @@ public sealed class PaymentsConsumer : BackgroundService
             consumer: consumer,
             cancellationToken: ct);
 
-        _logger.LogInformation("PaymentsConsumer listening on queue {Queue}", QueueName);
+        _logger.LogInformation("BookingsPaymentResultConsumer listening on queue {Queue}", QueueName);
 
         consumer.ReceivedAsync += async (_, ea) =>
         {
             var retryAttempt = GetRetryAttempt(ea);
 
             using var scope = _scopeFactory.CreateScope();
-            var logger = scope.ServiceProvider.GetRequiredService<ILogger<PaymentsConsumer>>();
+            var logger = scope.ServiceProvider.GetRequiredService<ILogger<BookingsPaymentResultConsumer>>();
 
             try
             {
                 var json = System.Text.Encoding.UTF8.GetString(ea.Body.Span);
-                var bookingEvent = JsonSerializer.Deserialize<BookingCreatedIntegrationEvent>(json);
+                var paymentCompleted = JsonSerializer.Deserialize<PaymentCompletedIntegrationEvent>(json);
 
-                if (bookingEvent is null)
+                if (paymentCompleted is null)
                 {
-                    logger.LogWarning("Failed to deserialize BookingCreatedIntegrationEvent, sending to DLQ");
+                    logger.LogWarning("Failed to deserialize PaymentCompletedIntegrationEvent, sending to DLQ");
                     await SendToDlqAsync(ea, "Deserialization failed");
                     return;
                 }
 
                 logger.LogInformation(
-                    "Received BookingCreated for booking {BookingId} (MessageId {MessageId}, attempt {Attempt})",
-                    bookingEvent.BookingId,
-                    bookingEvent.MessageId,
+                    "Received PaymentCompleted for booking {BookingId} (MessageId {MessageId}, attempt {Attempt})",
+                    paymentCompleted.BookingId,
+                    paymentCompleted.MessageId,
                     retryAttempt);
 
                 var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-                await sender.Send(new ProcessBookingCreatedCommand(bookingEvent), ct);
+                await sender.Send(new ProcessPaymentCompletedCommand(paymentCompleted), ct);
 
                 await _channel.BasicAckAsync(ea.DeliveryTag, multiple: false, cancellationToken: ct);
 
                 logger.LogInformation(
-                    "Successfully processed BookingCreated for booking {BookingId}",
-                    bookingEvent.BookingId);
+                    "Successfully processed PaymentCompleted for booking {BookingId}",
+                    paymentCompleted.BookingId);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Error processing BookingCreated message (attempt {Attempt})", retryAttempt);
+                logger.LogError(ex, "Error processing PaymentCompleted message (attempt {Attempt})", retryAttempt);
 
                 if (retryAttempt >= MaxRetryAttempts)
                 {

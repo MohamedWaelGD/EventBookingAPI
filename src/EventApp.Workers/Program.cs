@@ -1,6 +1,7 @@
 using Bookings.Application;
 using Bookings.Application.Abstractions;
 using Bookings.Infrastructure.Persistence;
+using Bookings.Infrastructure.Persistence.Queries;
 using Bookings.Infrastructure.Persistence.Repositories;
 using EventApp.Contracts.Abstractions;
 using EventApp.Contracts.Configuration;
@@ -86,11 +87,15 @@ try
         services.AddScoped<IBookingsRepository, BookingsRepository>();
         services.AddScoped<IBookingsUnitOfWork, BookingsUnitOfWork>();
         services.AddScoped<Bookings.Application.Abstractions.IOutboxMessageRepository, Bookings.Infrastructure.Persistence.Repositories.OutboxMessageRepository>();
+        services.AddScoped<Bookings.Application.Abstractions.IInboxMessageRepository, Bookings.Infrastructure.Persistence.Repositories.InboxMessageRepository>();
+        services.AddScoped<IBookingPaymentReader, BookingPaymentReader>();
+        services.AddScoped<IBookingPaymentClaimer, BookingPaymentClaimer>();
 
         services.AddScoped<IPaymentsRepository, PaymentsRepository>();
         services.AddScoped<IPaymentsUnitOfWork, PaymentsUnitOfWork>();
         services.AddScoped<Payments.Application.Abstractions.IOutboxMessageRepository, Payments.Infrastructure.Persistence.Repositories.OutboxMessageRepository>();
         services.AddScoped<Payments.Application.Abstractions.IInboxMessageRepository, Payments.Infrastructure.Persistence.Repositories.InboxMessageRepository>();
+        services.AddScoped<IMockPaymentProvider, MockPaymentProvider>();
 
         services.AddScoped<INotificationsRepository, NotificationsRepository>();
         services.AddScoped<INotificationsUnitOfWork, NotificationsUnitOfWork>();
@@ -133,7 +138,7 @@ try
         services.AddSingleton<ISeatHoldStore, RedisSeatHoldStore>();
 
         services.AddHostedService<ExpirationWorker>();
-        services.AddHostedService<PaymentsConsumer>();
+        services.AddHostedService<BookingsPaymentResultConsumer>();
         services.AddHostedService<NotificationsConsumer>();
         services.AddHostedService<OutboxPublisherWorker>();
     });

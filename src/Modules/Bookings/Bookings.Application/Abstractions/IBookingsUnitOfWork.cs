@@ -1,6 +1,7 @@
+using EventApp.SharedKernel;
+
 namespace Bookings.Application.Abstractions;
 
-public interface IBookingsUnitOfWork
+public interface IBookingsUnitOfWork : IUnitOfWork
 {
-    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
