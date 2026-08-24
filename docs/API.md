@@ -324,8 +324,9 @@ Requires a valid JWT in the Authorization header.
 **Path**: /api/events/{eventId}/seats/availability
 
 **Description**: Returns all seats for an event with their availability status.
-Seats that are `Available` or whose pending reservation has expired are reported
-as available. Expired-held seats are not mutated during the query. Public endpoint.
+Only seats with status `Available` are returned. Seats held by pending
+reservations are excluded until they expire and are released by the background
+worker. Public endpoint.
 
 **Results**:
 - 200 OK: Returns availability summary with totalSeats, availableSeats, and seat list
@@ -339,11 +340,13 @@ as available. Expired-held seats are not mutated during the query. Public endpoi
 
 **Description**: Reserves one or more available seats for a published event.
 All requested seats must be unique, belong to the specified event, and be
-currently available. Expired pending reservations for the requested seats are
-lazily released within the same transaction before availability is checked.
-The server calculates all prices from persisted EventSeat records.
-The booking starts in `Pending` status with a configurable reservation window
-(default 10 minutes). An outbox message is persisted in the same transaction.
+currently available. After the database reservation is committed, an advisory
+Redis hold is acquired for each seat using `SET NX` to reduce contention.
+If Redis is unavailable the operation still succeeds since the database is
+authoritative. A background expiration worker releases seats whose
+`ReservedUntil` timestamp has passed. An outbox message is persisted in the
+same transaction. The booking starts in `Pending` status with a configurable
+reservation window (default 10 minutes).
 
 **Results**:
 - 201 Created: Booking created with reserved seats, booking detail, and reservation expiry
@@ -387,9 +390,9 @@ booking items. Only the booking owner can access this endpoint.
 **Path**: /api/bookings/{bookingId}/cancel
 
 **Description**: Cancels a pending booking that has not yet expired, releasing
-all held seats back to available. If the booking's reservation window has
-already elapsed, the booking is expired instead of cancelled. Only the booking
-owner may cancel.
+all held seats back to available and releasing the corresponding Redis
+advisory holds. If the booking's reservation window has already elapsed, the
+booking is expired instead of cancelled. Only the booking owner may cancel.
 
 **Results**:
 - 200 OK: Booking cancelled (or expired), seats released

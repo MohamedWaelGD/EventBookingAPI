@@ -14,6 +14,7 @@ public class CancelBookingCommandHandler(
     IBookingsUnitOfWork unitOfWork,
     IDateTimeClock clock,
     IDistributedCache cache,
+    ISeatHoldStore seatHoldStore,
     ILogger<CancelBookingCommandHandler> logger)
     : IRequestHandler<CancelBookingCommand, CancelBookingResponse>
 {
@@ -28,6 +29,7 @@ public class CancelBookingCommandHandler(
             throw new ConflictException("You can only cancel your own bookings.");
 
         var now = clock.UtcNow;
+        var seatIds = booking.Items.Select(i => i.EventSeatId).ToList();
 
         if (booking.Status == BookingStatus.Pending
             && booking.ReservedUntil.HasValue
@@ -35,7 +37,6 @@ public class CancelBookingCommandHandler(
         {
             booking.SetStatus(BookingStatus.Cancelled);
 
-            var seatIds = booking.Items.Select(i => i.EventSeatId).ToList();
             var seats = await eventSeatRepository.GetByEventIdAndSeatIdsAsync(
                 booking.EventId, seatIds, cancellationToken);
 
@@ -50,7 +51,6 @@ public class CancelBookingCommandHandler(
         {
             booking.SetStatus(BookingStatus.Expired);
 
-            var seatIds = booking.Items.Select(i => i.EventSeatId).ToList();
             var seats = await eventSeatRepository.GetByEventIdAndSeatIdsAsync(
                 booking.EventId, seatIds, cancellationToken);
 
@@ -66,6 +66,9 @@ public class CancelBookingCommandHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await seatHoldStore.ReleaseAllHoldAsync(
+            booking.EventId, seatIds, booking.Id, cancellationToken);
 
         await cache.RemoveAsync(CacheKeys.Availability(booking.EventId), cancellationToken);
 

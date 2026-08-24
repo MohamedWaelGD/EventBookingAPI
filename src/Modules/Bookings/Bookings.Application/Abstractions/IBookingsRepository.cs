@@ -9,5 +9,6 @@ public interface IBookingsRepository
     Task<List<Booking>> GetByUserIdAsync(Guid userId, int page, int pageSize, CancellationToken ct = default);
     Task<List<Booking>> GetExpiredPendingBySeatIdsAsync(Guid eventId, IReadOnlyList<Guid> seatIds, DateTimeOffset utcNow, CancellationToken ct = default);
     Task<List<Booking>> GetExpiredPendingByEventAsync(Guid eventId, DateTimeOffset utcNow, CancellationToken ct = default);
+    Task<List<Guid>> GetDistinctEventIdsWithExpiredPendingAsync(DateTimeOffset utcNow, CancellationToken ct = default);
     void Add(Booking booking);
 }

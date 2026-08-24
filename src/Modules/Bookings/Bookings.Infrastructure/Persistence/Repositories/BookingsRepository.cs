@@ -48,6 +48,7 @@ public class BookingsRepository : IBookingsRepository
         Guid eventId, IReadOnlyList<Guid> seatIds, DateTimeOffset utcNow, CancellationToken ct = default)
     {
         return await _db.Bookings
+            .Include(b => b.Items)
             .Where(b => b.EventId == eventId
                         && b.Status == Domain.Enums.BookingStatus.Pending
                         && b.ReservedUntil != null
@@ -60,10 +61,23 @@ public class BookingsRepository : IBookingsRepository
         Guid eventId, DateTimeOffset utcNow, CancellationToken ct = default)
     {
         return await _db.Bookings
+            .Include(b => b.Items)
             .Where(b => b.EventId == eventId
                         && b.Status == Domain.Enums.BookingStatus.Pending
                         && b.ReservedUntil != null
                         && b.ReservedUntil <= utcNow)
+            .ToListAsync(ct);
+    }
+
+    public async Task<List<Guid>> GetDistinctEventIdsWithExpiredPendingAsync(
+        DateTimeOffset utcNow, CancellationToken ct = default)
+    {
+        return await _db.Bookings
+            .Where(b => b.Status == Domain.Enums.BookingStatus.Pending
+                        && b.ReservedUntil != null
+                        && b.ReservedUntil <= utcNow)
+            .Select(b => b.EventId)
+            .Distinct()
             .ToListAsync(ct);
     }
 

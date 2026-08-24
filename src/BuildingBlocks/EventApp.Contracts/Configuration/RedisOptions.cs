@@ -7,4 +7,6 @@ public sealed class RedisOptions
     public int EventDetailTtlSeconds { get; set; } = 600;
     public int EventSearchTtlSeconds { get; set; } = 120;
     public int AvailabilityTtlSeconds { get; set; } = 30;
+    public int BookingHoldTtlSeconds { get; set; } = 600;
+    public string BookingHoldKeyPrefix { get; set; } = "booking:hold:";
 }

@@ -64,12 +64,12 @@ Build the Event Booking API as a **Modular Monolith** while using AI heavily for
 
 ## Phase 7 — Temporary Seat Holds
 
-- [ ]  Implement temporary seat reservations
-- [ ]  Add reservation expiration time
-- [ ]  Store short-lived reservation state with Redis
-- [ ]  Release expired seats
-- [ ]  Prevent overlapping reservations
-- [ ]  Test reservation race conditions
+- [x]  Implement temporary seat reservations
+- [x]  Add reservation expiration time
+- [x]  Store short-lived reservation state with Redis
+- [x]  Release expired seats
+- [x]  Prevent overlapping reservations
+- [x]  Test reservation race conditions
 
 ## Phase 8 — RabbitMQ & Messaging
 

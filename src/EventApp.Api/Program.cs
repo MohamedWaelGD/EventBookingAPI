@@ -81,6 +81,7 @@ try
     }
 
     builder.Services.AddSingleton<IDistributedCache, RedisCacheService>();
+    builder.Services.AddSingleton<ISeatHoldStore, RedisSeatHoldStore>();
 
     IModule[] modules =
     [

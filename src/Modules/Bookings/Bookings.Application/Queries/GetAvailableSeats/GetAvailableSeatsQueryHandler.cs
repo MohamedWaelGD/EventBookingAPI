@@ -1,7 +1,6 @@
 using EventApp.Contracts.Abstractions;
 using EventApp.Contracts.Caching;
 using EventApp.Contracts.Configuration;
-using EventApp.SharedKernel;
 using Bookings.Application.Abstractions;
 using Bookings.Domain.Enums;
 using MediatR;
@@ -11,8 +10,6 @@ namespace Bookings.Application.Queries.GetAvailableSeats;
 
 public class GetAvailableSeatsQueryHandler(
     IBookingEventSeatRepository eventSeatRepository,
-    IBookingsRepository bookingsRepository,
-    IDateTimeClock clock,
     IDistributedCache cache,
     IOptions<RedisOptions> redisOptions)
     : IRequestHandler<GetAvailableSeatsQuery, GetAvailableSeatsResponse>
@@ -30,32 +27,9 @@ public class GetAvailableSeatsQueryHandler(
 
         var seats = await eventSeatRepository.GetByEventIdAsync(request.EventId, cancellationToken);
 
-        var now = clock.UtcNow;
-
         var availableSeats = seats
-            .Where(s => s.Status == EventSeatStatus.Available
-                || s.Status == EventSeatStatus.Reserved)
+            .Where(s => s.Status == EventSeatStatus.Available)
             .ToList();
-
-        if (availableSeats.Any(s => s.Status == EventSeatStatus.Reserved))
-        {
-            var reservedSeatIds = availableSeats
-                .Where(s => s.Status == EventSeatStatus.Reserved)
-                .Select(s => s.Id)
-                .ToList();
-
-            var expiredBookings = await bookingsRepository.GetExpiredPendingBySeatIdsAsync(
-                request.EventId, reservedSeatIds, now, cancellationToken);
-
-            var expiredSeatIds = expiredBookings
-                .SelectMany(b => b.Items)
-                .Select(i => i.EventSeatId)
-                .ToHashSet();
-
-            availableSeats = availableSeats
-                .Where(s => s.Status == EventSeatStatus.Available || expiredSeatIds.Contains(s.Id))
-                .ToList();
-        }
 
         var response = new GetAvailableSeatsResponse(
             request.EventId,

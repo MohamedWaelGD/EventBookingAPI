@@ -187,10 +187,10 @@ See `docs/Roadmap.md` for the full implementation roadmap.
 - [x] Phase 1 — Project Foundation
 - [x] Phase 2 — Database & EF Core Foundation
 - [x] Phase 3 — Identity & Users
-- [ ] Phase 4 — Venue & Event Management
-- [ ] Phase 5 — Booking Core
-- [ ] Phase 6 — Redis Caching
-- [ ] Phase 7 — Temporary Seat Holds
+- [x] Phase 4 — Venue & Event Management
+- [x] Phase 5 — Booking Core
+- [x] Phase 6 — Redis Caching
+- [x] Phase 7 — Temporary Seat Holds
 - [ ] Phase 8 — RabbitMQ & Messaging
 - [ ] Phase 9 — Reliable Messaging
 - [ ] Phase 10 — Payments
