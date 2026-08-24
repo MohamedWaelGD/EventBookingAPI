@@ -5,11 +5,13 @@ using Bookings.Infrastructure.Persistence.Queries;
 using Bookings.Infrastructure.Persistence.Repositories;
 using EventApp.Contracts.Abstractions;
 using EventApp.Contracts.Configuration;
+using EventApp.Infrastructure.Behaviors;
 using EventApp.Infrastructure.Caching;
 using EventApp.Infrastructure.Messaging;
 using EventApp.SharedKernel;
 using EventApp.Workers;
 using EventApp.Workers.Consumers;
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Payments.Application;
@@ -106,14 +108,26 @@ try
         var bookingsAppAssembly = typeof(BookingsApplicationAssemblyMarker).Assembly;
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssembly(bookingsAppAssembly));
+        services.AddValidatorsFromAssembly(bookingsAppAssembly);
+        services.AddTransient(
+            typeof(MediatR.IPipelineBehavior<,>),
+            typeof(EventApp.Infrastructure.Behaviors.ValidationBehavior<,>));
 
         var paymentsAppAssembly = typeof(PaymentsApplicationAssemblyMarker).Assembly;
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssembly(paymentsAppAssembly));
+        services.AddValidatorsFromAssembly(paymentsAppAssembly);
+        services.AddTransient(
+            typeof(MediatR.IPipelineBehavior<,>),
+            typeof(EventApp.Infrastructure.Behaviors.ValidationBehavior<,>));
 
         var notificationsAppAssembly = typeof(NotificationsApplicationAssemblyMarker).Assembly;
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssembly(notificationsAppAssembly));
+        services.AddValidatorsFromAssembly(notificationsAppAssembly);
+        services.AddTransient(
+            typeof(MediatR.IPipelineBehavior<,>),
+            typeof(EventApp.Infrastructure.Behaviors.ValidationBehavior<,>));
 
         services.AddRabbitMqInfrastructure();
 

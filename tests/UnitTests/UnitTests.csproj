@@ -23,6 +23,8 @@
     <ProjectReference Include="..\..\src\Modules\Venues\Venues.Application\Venues.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Bookings\Bookings.Domain\Bookings.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Bookings\Bookings.Application\Bookings.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Notifications\Notifications.Domain\Notifications.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Notifications\Notifications.Application\Notifications.Application.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\EventApp.SharedKernel\EventApp.SharedKernel.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\EventApp.Contracts\EventApp.Contracts.csproj" />
   </ItemGroup>

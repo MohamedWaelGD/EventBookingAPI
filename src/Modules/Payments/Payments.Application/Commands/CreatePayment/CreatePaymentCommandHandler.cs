@@ -90,7 +90,32 @@ public class CreatePaymentCommandHandler(
         var occurredOn = DateTime.UtcNow;
         var correlationId = Guid.NewGuid();
 
-        if (!providerResult.Success)
+        if (providerResult.Success)
+        {
+            var completedEvent = new PaymentCompletedIntegrationEvent
+            {
+                EventId = claimResult.EventId,
+                BookingId = claimResult.BookingId,
+                UserId = request.UserId,
+                PaymentId = paymentId,
+                Amount = claimResult.TotalAmount,
+                ProviderReference = providerResult.ProviderReference,
+                OccurredOn = occurredOn,
+                CorrelationId = correlationId
+            };
+
+            var outboxMessage = OutboxMessage.Create(
+                id: Guid.NewGuid(),
+                eventType: typeof(PaymentCompletedIntegrationEvent).FullName!,
+                routingKey: QueueNames.PaymentResult,
+                payload: JsonSerializer.Serialize(completedEvent),
+                messageId: completedEvent.MessageId,
+                correlationId: correlationId,
+                occurredAt: occurredOn);
+
+            outboxRepository.Add(outboxMessage);
+        }
+        else
         {
             var failedEvent = new PaymentFailedIntegrationEvent
             {

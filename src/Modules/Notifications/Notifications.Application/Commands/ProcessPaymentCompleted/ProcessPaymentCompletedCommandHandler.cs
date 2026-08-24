@@ -33,14 +33,13 @@ public class ProcessPaymentCompletedCommandHandler(
             return;
         }
 
-        var notificationId = Guid.NewGuid();
         var notification = Notification.Create(
-            notificationId,
+            Guid.NewGuid(),
             paymentEvent.UserId,
             paymentEvent.BookingId,
-            NotificationType.PaymentSuccess,
-            "Payment Received",
-            $"Your payment of {paymentEvent.Amount:C} for booking {paymentEvent.BookingId} was processed successfully.");
+            NotificationType.BookingConfirmation,
+            "Booking Confirmed",
+            $"Your payment of {paymentEvent.Amount:C} for booking {paymentEvent.BookingId} was processed successfully. Your booking is now confirmed.");
 
         notificationsRepository.Add(notification);
 
@@ -55,13 +54,9 @@ public class ProcessPaymentCompletedCommandHandler(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        notification.MarkSent();
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
         logger.LogInformation(
-            "Notification {NotificationId} sent for payment {PaymentId} on booking {BookingId}",
-            notificationId,
-            paymentEvent.PaymentId,
+            "Notification {NotificationId} sent for booking confirmation {BookingId}",
+            notification.Id,
             paymentEvent.BookingId);
     }
 }

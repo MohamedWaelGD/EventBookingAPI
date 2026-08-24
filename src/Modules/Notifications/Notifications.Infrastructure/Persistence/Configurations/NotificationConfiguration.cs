@@ -29,12 +29,19 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
             .IsRequired()
             .HasMaxLength(50);
 
+        builder.Property(n => n.IsRead)
+            .IsRequired();
+
         builder.Property(n => n.CreatedAt)
             .IsRequired();
 
         builder.Property(n => n.SentAt)
             .IsRequired(false);
 
+        builder.Property(n => n.ReadAt)
+            .IsRequired(false);
+
         builder.HasIndex(n => n.UserId);
+        builder.HasIndex(n => new { n.UserId, n.CreatedAt }).IsDescending(false, true);
     }
 }

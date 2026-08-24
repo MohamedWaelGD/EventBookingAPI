@@ -85,6 +85,7 @@ public class ExpirationWorker(
             {
                 BookingId = booking.Id,
                 EventId = booking.EventId,
+                UserId = booking.UserId,
                 OccurredOn = DateTime.UtcNow,
                 CorrelationId = null
             };
@@ -92,7 +93,7 @@ public class ExpirationWorker(
             var outboxMessage = OutboxMessage.Create(
                 id: Guid.NewGuid(),
                 eventType: typeof(BookingExpiredIntegrationEvent).FullName!,
-                routingKey: QueueNames.BookingExpired,
+                routingKey: QueueNames.NotificationSend,
                 payload: JsonSerializer.Serialize(bookingExpiredEvent),
                 messageId: bookingExpiredEvent.MessageId,
                 correlationId: bookingExpiredEvent.CorrelationId,

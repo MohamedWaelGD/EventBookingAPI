@@ -5,6 +5,7 @@ public sealed record BookingExpiredIntegrationEvent : IntegrationEvents.IIntegra
     public Guid MessageId { get; init; } = Guid.NewGuid();
     public Guid BookingId { get; init; }
     public Guid EventId { get; init; }
+    public Guid UserId { get; init; }
     public Guid? CorrelationId { get; init; }
     public DateTime OccurredOn { get; init; } = DateTime.UtcNow;
 }

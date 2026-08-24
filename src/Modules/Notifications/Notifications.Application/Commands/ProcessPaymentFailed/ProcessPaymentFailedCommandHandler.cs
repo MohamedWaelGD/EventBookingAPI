@@ -33,9 +33,8 @@ public class ProcessPaymentFailedCommandHandler(
             return;
         }
 
-        var notificationId = Guid.NewGuid();
         var notification = Notification.Create(
-            notificationId,
+            Guid.NewGuid(),
             paymentEvent.UserId,
             paymentEvent.BookingId,
             NotificationType.PaymentFailure,
@@ -55,12 +54,9 @@ public class ProcessPaymentFailedCommandHandler(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        notification.MarkSent();
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
         logger.LogInformation(
             "Payment failure notification {NotificationId} sent for booking {BookingId}",
-            notificationId,
+            notification.Id,
             paymentEvent.BookingId);
     }
 }

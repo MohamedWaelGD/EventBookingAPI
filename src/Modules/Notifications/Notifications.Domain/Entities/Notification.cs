@@ -11,8 +11,10 @@ public class Notification : Entity
     public string Title { get; private set; } = string.Empty;
     public string Message { get; private set; } = string.Empty;
     public NotificationStatus Status { get; private set; }
+    public bool IsRead { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? SentAt { get; private set; }
+    public DateTimeOffset? ReadAt { get; private set; }
 
     private Notification() { }
 
@@ -26,17 +28,18 @@ public class Notification : Entity
             Type = type,
             Title = title,
             Message = message,
-            Status = NotificationStatus.Pending,
-            CreatedAt = DateTimeOffset.UtcNow
+            Status = NotificationStatus.Sent,
+            IsRead = false,
+            CreatedAt = DateTimeOffset.UtcNow,
+            SentAt = DateTimeOffset.UtcNow
         };
         return notification;
     }
 
-    public void MarkSent()
+    public void MarkRead()
     {
-        Status = NotificationStatus.Sent;
-        SentAt = DateTimeOffset.UtcNow;
+        if (IsRead) return;
+        IsRead = true;
+        ReadAt = DateTimeOffset.UtcNow;
     }
-
-    public void MarkFailed() => Status = NotificationStatus.Failed;
 }

@@ -437,3 +437,34 @@ real payment data.
 - 401 Unauthorized: Missing or invalid token
 - 404 Not Found: Booking not found or not owned by the user
 - 409 Conflict: Booking is not payable (already confirmed, cancelled, expired, in payment processing, or reservation elapsed)
+
+## Notifications
+
+### List My Notifications
+
+**Method**: GET
+**Path**: /api/notifications
+
+**Description**: Returns paginated notifications for the authenticated user,
+ordered by creation date descending. The response includes an unread count.
+Only the caller's own notifications are returned.
+
+**Results**:
+- 200 OK: Returns paginated notifications with unread count
+- 400 Bad Request: Validation failed (page < 1, pageSize outside 1-100)
+- 401 Unauthorized: Missing or invalid token
+
+### Mark Notification As Read
+
+**Method**: PUT
+**Path**: /api/notifications/{id}/read
+
+**Description**: Marks a specific notification as read for the authenticated
+user. Idempotent: marking an already-read notification returns the same result
+without error. Rejects access to notifications belonging to other users.
+
+**Results**:
+- 200 OK: Notification marked as read
+- 400 Bad Request: Validation failed (empty userId or notificationId)
+- 401 Unauthorized: Missing or invalid token
+- 404 Not Found: Notification not found or does not belong to the user

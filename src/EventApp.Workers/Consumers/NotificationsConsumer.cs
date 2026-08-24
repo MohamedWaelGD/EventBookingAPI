@@ -1,12 +1,15 @@
 using System.Text.Json;
 using EventApp.Contracts.Messaging;
 using EventApp.Contracts.Modules.Payments;
+using EventApp.Contracts.Modules.Bookings;
 using EventApp.Infrastructure.Messaging;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Application;
 using Notifications.Application.Commands.ProcessPaymentCompleted;
 using Notifications.Application.Commands.ProcessPaymentFailed;
+using Notifications.Application.Commands.ProcessBookingCancelled;
+using Notifications.Application.Commands.ProcessBookingExpired;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
@@ -76,18 +79,22 @@ public sealed class NotificationsConsumer : BackgroundService
         consumer.ReceivedAsync += async (_, ea) =>
         {
             var retryAttempt = GetRetryAttempt(ea);
+            var correlationId = GetCorrelationId(ea);
 
             using var scope = _scopeFactory.CreateScope();
             var logger = scope.ServiceProvider.GetRequiredService<ILogger<NotificationsConsumer>>();
 
+            using var correlationScope = logger.BeginScope(new Dictionary<string, object?>
+            {
+                ["CorrelationId"] = correlationId ?? "unknown",
+                ["MessageId"] = ea.BasicProperties.MessageId ?? "unknown",
+                ["RetryAttempt"] = retryAttempt
+            });
+
             try
             {
                 var json = System.Text.Encoding.UTF8.GetString(ea.Body.Span);
-                var eventType = ea.BasicProperties.Headers?.TryGetValue("EventType", out var typeObj) == true
-                    ? typeObj is byte[] typeBytes
-                        ? System.Text.Encoding.UTF8.GetString(typeBytes)
-                        : typeObj?.ToString()
-                    : null;
+                var eventType = GetEventType(ea);
 
                 var sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
@@ -127,6 +134,42 @@ public sealed class NotificationsConsumer : BackgroundService
 
                     await sender.Send(new ProcessPaymentFailedCommand(paymentFailed), ct);
                 }
+                else if (eventType?.Contains("BookingCancelled") == true)
+                {
+                    var bookingCancelled = JsonSerializer.Deserialize<BookingCancelledIntegrationEvent>(json);
+                    if (bookingCancelled is null)
+                    {
+                        logger.LogWarning("Failed to deserialize BookingCancelledIntegrationEvent, sending to DLQ");
+                        await SendToDlqAsync(ea, "Deserialization failed");
+                        return;
+                    }
+
+                    logger.LogInformation(
+                        "Received BookingCancelled for booking {BookingId} (MessageId {MessageId}, attempt {Attempt})",
+                        bookingCancelled.BookingId,
+                        bookingCancelled.MessageId,
+                        retryAttempt);
+
+                    await sender.Send(new ProcessBookingCancelledCommand(bookingCancelled), ct);
+                }
+                else if (eventType?.Contains("BookingExpired") == true)
+                {
+                    var bookingExpired = JsonSerializer.Deserialize<BookingExpiredIntegrationEvent>(json);
+                    if (bookingExpired is null)
+                    {
+                        logger.LogWarning("Failed to deserialize BookingExpiredIntegrationEvent, sending to DLQ");
+                        await SendToDlqAsync(ea, "Deserialization failed");
+                        return;
+                    }
+
+                    logger.LogInformation(
+                        "Received BookingExpired for booking {BookingId} (MessageId {MessageId}, attempt {Attempt})",
+                        bookingExpired.BookingId,
+                        bookingExpired.MessageId,
+                        retryAttempt);
+
+                    await sender.Send(new ProcessBookingExpiredCommand(bookingExpired), ct);
+                }
                 else
                 {
                     logger.LogWarning(
@@ -159,6 +202,26 @@ public sealed class NotificationsConsumer : BackgroundService
         {
             await Task.Delay(TimeSpan.FromSeconds(1), ct);
         }
+    }
+
+    private static string? GetEventType(BasicDeliverEventArgs ea)
+    {
+        if (ea.BasicProperties.Headers?.TryGetValue("EventType", out var typeObj) != true)
+            return null;
+
+        return typeObj is byte[] typeBytes
+            ? System.Text.Encoding.UTF8.GetString(typeBytes)
+            : typeObj?.ToString();
+    }
+
+    private static string? GetCorrelationId(BasicDeliverEventArgs ea)
+    {
+        if (ea.BasicProperties.Headers?.TryGetValue("CorrelationId", out var corrObj) != true)
+            return null;
+
+        return corrObj is byte[] corrBytes
+            ? System.Text.Encoding.UTF8.GetString(corrBytes)
+            : corrObj?.ToString();
     }
 
     private static int GetRetryAttempt(BasicDeliverEventArgs ea)

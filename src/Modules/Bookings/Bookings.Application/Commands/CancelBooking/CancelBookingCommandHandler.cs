@@ -1,5 +1,8 @@
+using System.Text.Json;
 using EventApp.Contracts.Abstractions;
 using EventApp.Contracts.Caching;
+using EventApp.Contracts.Messaging;
+using EventApp.Contracts.Modules.Bookings;
 using EventApp.SharedKernel;
 using Bookings.Application.Abstractions;
 using Bookings.Domain.Enums;
@@ -12,6 +15,7 @@ public class CancelBookingCommandHandler(
     IBookingsRepository bookingsRepository,
     IBookingEventSeatRepository eventSeatRepository,
     IBookingsUnitOfWork unitOfWork,
+    IOutboxMessageRepository outboxRepository,
     IDateTimeClock clock,
     IDistributedCache cache,
     ISeatHoldStore seatHoldStore,
@@ -30,12 +34,14 @@ public class CancelBookingCommandHandler(
 
         var now = clock.UtcNow;
         var seatIds = booking.Items.Select(i => i.EventSeatId).ToList();
+        var isCancelled = false;
 
         if (booking.Status == BookingStatus.Pending
             && booking.ReservedUntil.HasValue
             && booking.ReservedUntil.Value > now)
         {
             booking.SetStatus(BookingStatus.Cancelled);
+            isCancelled = true;
 
             var seats = await eventSeatRepository.GetByEventIdAndSeatIdsAsync(
                 booking.EventId, seatIds, cancellationToken);
@@ -63,6 +69,32 @@ public class CancelBookingCommandHandler(
         {
             throw new ConflictException(
                 $"Booking {request.BookingId} cannot be cancelled from status {booking.Status}.");
+        }
+
+        if (isCancelled)
+        {
+            var occurredOn = DateTime.UtcNow;
+            var correlationId = Guid.NewGuid();
+
+            var cancelledEvent = new BookingCancelledIntegrationEvent
+            {
+                EventId = booking.EventId,
+                UserId = request.UserId,
+                BookingId = booking.Id,
+                OccurredOn = occurredOn,
+                CorrelationId = correlationId
+            };
+
+            var outboxMessage = Bookings.Domain.Entities.OutboxMessage.Create(
+                id: Guid.NewGuid(),
+                eventType: typeof(BookingCancelledIntegrationEvent).FullName!,
+                routingKey: QueueNames.NotificationSend,
+                payload: JsonSerializer.Serialize(cancelledEvent),
+                messageId: cancelledEvent.MessageId,
+                correlationId: correlationId,
+                occurredAt: occurredOn);
+
+            outboxRepository.Add(outboxMessage);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

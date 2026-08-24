@@ -105,11 +105,11 @@ Build the Event Booking API as a **Modular Monolith** while using AI heavily for
 
 ## Phase 11 — Notifications
 
-- [ ]  Add notification module
-- [ ]  Send booking confirmation notifications
-- [ ]  Send cancellation notifications
-- [ ]  Process notifications asynchronously
-- [ ]  Handle notification retries and failures
+- [x]  Add notification module
+- [x]  Send booking confirmation notifications
+- [x]  Send cancellation notifications
+- [x]  Process notifications asynchronously
+- [x]  Handle notification retries and failures
 
 ## Phase 12 — Validation & API Quality
 
