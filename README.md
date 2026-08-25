@@ -1,5 +1,7 @@
 # Event Booking API
 
+![Hero Image](assets/hero-image.png)
+
 A .NET 10 modular monolith for event discovery, seat reservation, simulated payments, and asynchronous notifications. The project demonstrates practical backend reliability patterns: SQL Server optimistic concurrency, Redis coordination with a database fallback, idempotent payment and message handling, transactional outbox delivery, and RabbitMQ retry workflows.
 
 ## Engineering Highlights
@@ -20,29 +22,37 @@ A .NET 10 modular monolith for event discovery, seat reservation, simulated paym
 
 ```mermaid
 flowchart TB
-    Client[Client] --> API[ASP.NET Core API]
-    API --> Identity[Identity]
-    API --> Events[Events]
-    API --> Venues[Venues]
-    API --> Bookings[Bookings]
-    API --> Payments[Payments]
-    API --> Notifications[Notifications]
+    Client["Web / Mobile Client"] --> API["ASP.NET Core API"]
 
-    Identity --> SQL[(SQL Server)]
+    subgraph Modules["Business Modules"]
+        direction TB
+        Identity["Identity"]
+        Events["Events & Venues"]
+        Bookings["Bookings"]
+        Payments["Payments"]
+        Notifications["Notifications"]
+    end
+
+    API --> Identity
+    API --> Events
+    API --> Bookings
+    API --> Payments
+    API --> Notifications
+
+    Identity --> SQL[("SQL Server")]
     Events --> SQL
-    Venues --> SQL
     Bookings --> SQL
     Payments --> SQL
     Notifications --> SQL
 
-    Events -. cache .-> Redis[(Redis)]
-    Bookings -. temporary holds .-> Redis
+    Events -. "Cache" .-> Redis[("Redis")]
+    Bookings -. "Temporary seat holds" .-> Redis
 
-    Bookings --> Outbox[Module Outbox]
+    Bookings --> Outbox["Transactional Outbox"]
     Payments --> Outbox
-    Outbox --> Workers[Background Workers]
-    Workers --> Rabbit[(RabbitMQ)]
-    Rabbit --> Workers
+    Outbox --> Workers["Background Workers"]
+    Workers <--> Rabbit[("RabbitMQ")]
+    Rabbit --> Notifications 
 ```
 
 The API and worker hosts run as separate processes, but modules remain in one solution and communicate through explicit contracts or integration events. Cross-module data is represented by scalar IDs, not EF Core navigation properties or direct cross-module `DbContext` access.
@@ -58,31 +68,36 @@ The API and worker hosts run as separate processes, but modules remain in one so
 
 ```mermaid
 sequenceDiagram
-    participant C as Client
-    participant B as Bookings
-    participant R as Redis
-    participant S as SQL Server
-    participant P as Payments
-    participant O as Outbox Worker
-    participant Q as RabbitMQ
-    participant N as Notifications
+    autonumber
+    actor Client
+    participant Booking as Booking Module
+    participant Data as Redis + SQL Server
+    participant Payment as Payment Module
+    participant Messaging as Outbox + RabbitMQ
 
-    C->>B: Create booking for event seats
-    B->>R: Atomically acquire temporary holds
-    B->>S: Persist Pending booking, items, and Reserved EventSeats
-    S-->>B: RowVersion verifies no concurrent update won
-    B-->>C: Booking and reservation expiry
+    Client->>Booking: Select seats and create booking
+    Booking->>Data: Atomically acquire temporary holds
+    Data-->>Booking: Holds acquired
 
-    C->>P: Pay with Idempotency-Key
-    P->>B: Atomically claim booking for payment processing
-    P->>S: Persist payment and payment-result outbox message
-    O->>S: Claim pending outbox message with lease
-    O->>Q: Publish persistent payment result
-    Q->>B: Deliver result (manual acknowledgement)
-    B->>S: Confirm booking, mark seats Booked, save inbox + notification outbox
-    O->>Q: Publish notification event
-    Q->>N: Deliver notification event
-    N->>S: Persist notification once per message
+    Booking->>Data: Save booking, items and reserved seats
+    Data-->>Booking: Commit with RowVersion validation
+    Booking-->>Client: Return booking and expiry time
+
+    Client->>Payment: Pay using Idempotency-Key
+    Payment->>Booking: Atomically claim booking
+    Booking-->>Payment: Claim succeeded
+
+    Payment->>Data: Save payment and outbox message
+    Data-->>Payment: Transaction committed
+    Payment-->>Client: Return payment result
+
+    Messaging->>Data: Claim pending outbox message
+    Data-->>Messaging: Return message with lease
+    Messaging->>Messaging: Publish payment event
+
+    Messaging->>Booking: Deliver payment result
+    Booking->>Data: Confirm booking and mark seats booked
+    Booking->>Messaging: Save notification event 
 ```
 
 ### Concurrency Model
@@ -90,6 +105,53 @@ sequenceDiagram
 Two users can request the same seat at nearly the same time. Redis provides a fast all-or-nothing temporary hold for all seats in a request. The Lua script releases any partial acquisition if even one seat is held.
 
 Redis is not trusted to decide the final outcome. `EventSeat` rows are uniquely identified by `(EventId, SeatId)` and include a SQL Server `rowversion` concurrency token. If two requests load the same available seat, only one update can save with the version it originally read; the other save is rejected by EF Core concurrency control. The database transaction also ensures that multi-seat booking state is committed entirely or not at all.
+
+### Concurrent Seat Reservation
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor UserA as User A
+    actor UserB as User B
+    participant Redis
+    participant SQL as SQL Server
+    participant API as Booking API
+
+    par User A requests Seat 12
+        UserA->>API: Reserve Seat 12
+    and User B requests Seat 12
+        UserB->>API: Reserve Seat 12
+    end
+
+    API->>Redis: Acquire atomic temporary hold
+    Redis-->>API: One request wins the hold
+
+    API->>SQL: Update EventSeat using RowVersion
+    SQL-->>API: First update succeeds
+
+    API->>SQL: Competing update with old RowVersion
+    SQL-->>API: Concurrency conflict
+
+    API-->>UserA: Booking confirmed
+    API-->>UserB: Seat is no longer available
+```
+
+```mermaid
+flowchart TB
+    Start["Two users request the same seat"] --> Redis["Redis atomic seat hold"]
+
+    Redis --> Winner["One request acquires the hold"]
+    Redis --> Rejected["Other request is rejected quickly"]
+
+    Winner --> SQL["SQL update with RowVersion"]
+    SQL --> Valid{"RowVersion still valid?"}
+
+    Valid -- "Yes" --> Confirm["Commit booking transaction"]
+    Valid -- "No" --> Conflict["Return concurrency conflict"]
+
+    Rejected --> Retry["Choose another seat or retry"]
+    Confirm --> Success["Seat successfully reserved"] 
+```
 
 ## Reliability Semantics
 
@@ -103,6 +165,90 @@ Redis is not trusted to decide the final outcome. `EventSeat` rows are uniquely 
 | Client repeats a payment request | The original payment is returned for the same idempotency key; the provider is not invoked again. |
 
 The system intentionally provides at-least-once message delivery rather than claiming exactly-once delivery. Idempotent consumers and payment idempotency make duplicate delivery safe.
+
+### Outbox and Inbox Reliability
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant API
+    participant SQL as SQL Server
+    participant Worker as Outbox Worker
+    participant Rabbit as RabbitMQ
+    participant Consumer
+
+    API->>SQL: Save business data
+    API->>SQL: Save outbox message
+    Note over API,SQL: Same database transaction
+
+    Worker->>SQL: Claim pending message with lease
+    SQL-->>Worker: Return outbox message
+
+    Worker->>Rabbit: Publish persistent message
+    Rabbit-->>Worker: Publisher confirmation
+    Worker->>SQL: Mark outbox as published
+
+    Rabbit->>Consumer: Deliver message
+    Consumer->>SQL: Check ConsumerName and MessageId
+
+    alt Message was not processed
+        Consumer->>SQL: Apply business changes
+        Consumer->>SQL: Save inbox record
+        Consumer-->>Rabbit: Acknowledge message
+    else Duplicate message
+        Consumer-->>Rabbit: Acknowledge without repeating work
+    end
+```
+
+```mermaid
+flowchart TB
+    Request["Business operation"] --> Transaction["Database Transaction"]
+
+    Transaction --> Business["Business Data"]
+    Transaction --> Outbox["Outbox Message"]
+
+    Outbox --> Worker["Outbox Worker"]
+    Worker --> Rabbit[("RabbitMQ")]
+    Rabbit --> Consumer["Message Consumer"]
+
+    Consumer --> Inbox{"MessageId exists in Inbox?"}
+    Inbox -- "No" --> Process["Apply side effects"]
+    Process --> Save["Save Inbox record"]
+    Inbox -- "Yes" --> Skip["Skip duplicate work"]
+
+    Save --> Ack["Acknowledge message"]
+    Skip --> Ack 
+```
+
+### Failure and Recovery Scenarios
+
+```mermaid
+flowchart TB
+    Failure{"Which component failed?"}
+
+    Failure --> Redis["Redis unavailable"]
+    Failure --> Rabbit["RabbitMQ unavailable"]
+    Failure --> Worker["Worker stopped"]
+    Failure --> Consumer["Consumer failed"]
+    Failure --> Duplicate["Duplicate request or message"]
+
+    Redis --> DBFallback["Use SQL Server fallback"]
+    DBFallback --> MoreContention["Correct result with more DB contention"]
+
+    Rabbit --> Pending["Keep message pending in Outbox"]
+    Pending --> PublishRetry["Retry after RabbitMQ recovers"]
+
+    Worker --> Lease["Wait for outbox lease to expire"]
+    Lease --> Reclaim["Another worker reclaims message"]
+
+    Consumer --> DelayedRetry["Send to delayed retry queue"]
+    DelayedRetry --> RetryLimit{"Retry limit reached?"}
+    RetryLimit -- "No" --> Redeliver["Redeliver message"]
+    RetryLimit -- "Yes" --> DLQ["Move message to DLQ"]
+
+    Duplicate --> Idempotency["Check Idempotency-Key or Inbox"]
+    Idempotency --> Original["Return original result or skip duplicate"] 
+```
 
 ## Tech Stack
 
